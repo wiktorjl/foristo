@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import { flushSync } from 'react-dom';
 import LenaPanel from './components/LenaPanel';
 import AuthScreen from './components/AuthScreen';
 import SessionUnavailable from './components/SessionUnavailable';
@@ -524,9 +525,10 @@ export default function App() {
         onRestoreVersion={handleRestoreVersion}
         onRestoreChosen={async (then, chosen) => {
           await graphActions.handleRestoreChosen(then, chosen);
-          setHistoryMap(null);
-          // The dialog gives the focus back to its button; the restored idea needs it, as for Undo.
-          requestAnimationFrame(() => containerRef.current?.focus({ preventScroll: true }));
+          // The dialog keeps the focus while it is open and gives it back to its button
+          // when it closes. Close it first; the restored idea needs the focus, as for Undo.
+          flushSync(() => setHistoryMap(null));
+          containerRef.current?.focus({ preventScroll: true });
         }}
         onCloseHistory={() => setHistoryMap(null)}
         projectTransfer={projectTransfer}
@@ -810,8 +812,9 @@ export default function App() {
       {pendingDeleteMap && (
         <DeleteProjectDialog project={pendingDeleteMap} onDelete={handleDeleteMap}
           onClose={(deleted) => {
-            setPendingDeleteMap(null);
-            if (deleted) requestAnimationFrame(() => document.querySelector('.project-menu-trigger')?.focus());
+            // Closed first, because the dialog keeps the focus while it is open.
+            flushSync(() => setPendingDeleteMap(null));
+            if (deleted) document.querySelector('.project-menu-trigger')?.focus();
           }} />
       )}
 

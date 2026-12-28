@@ -251,8 +251,16 @@ test('everyday use: tasks, presenting, going back, pictures and phones', { timeo
     await dialog.getByRole('region', { name: 'Is removed' }).getByText('Dinner').waitFor();
     await dialog.getByRole('region', { name: 'Comes back' }).getByRole('checkbox', { name: /Speakers and 1 idea inside/ }).check();
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/versions.png` });
+    // React renders from a message, so on a busy computer the next frame can come
+    // before the dialog is gone. The map must get the keyboard then as well.
+    await page.evaluate(() => {
+      const { postMessage } = MessagePort.prototype;
+      MessagePort.prototype.postMessage = function late(...message) { setTimeout(() => postMessage.apply(this, message), 100); };
+      window.renderOnTime = () => { MessagePort.prototype.postMessage = postMessage; };
+    });
     await dialog.getByRole('button', { name: 'Restore only the one ticked' }).click();
     await dialog.waitFor({ state: 'hidden' });
+    await page.evaluate(() => window.renderOnTime());
     await selected(page, speakers.id);
     await card(page, keynote.id).waitFor();
     await card(page, dinner.id).waitFor();
