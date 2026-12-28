@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { encodeIcns, encodeIco, ICNS_TYPES, ICO_SIZES, LINUX_SIZES } from '../scripts/generate-desktop-icons.mjs';
-import { APP_INPUTS, FRONTEND_PACKAGES, appManifest, builderConfig, dependencyTarget, dropEmptySigningVariables, macSigning } from '../scripts/package-desktop-app.mjs';
+import { APP_INPUTS, FRONTEND_PACKAGES, appManifest, builderConfig, dependencyTarget, dropEmptySigningVariables, macSigning, retryWhileBusy } from '../scripts/package-desktop-app.mjs';
 import { brand } from '../shared/branding.mjs';
 
 const require = createRequire(import.meta.url);
@@ -177,4 +177,26 @@ test('each platform builds only the installers people download', () => {
   assert.deepEqual([config.mac.target, config.win.target, config.linux.target], [['dmg'], ['nsis'], ['AppImage', 'deb']]);
   assert.equal(config.dmg.writeUpdateInfo, false);
   assert.equal(config.nsis.differentialPackage, false);
+});
+
+test('a disk image that macOS keeps busy is built again, and other failures are not repeated', async () => {
+  const failing = (message, failures) => {
+    let calls = 0;
+    const build = async () => {
+      calls += 1;
+      if (calls <= failures) throw new Error(message);
+      return 'built';
+    };
+    return { build, calls: () => calls };
+  };
+  const busy = 'dmgbuild process failed 1\nhdiutil: couldn\'t eject "disk20" - Resource busy';
+  const recovers = failing(busy, 2);
+  assert.equal(await retryWhileBusy(recovers.build, { wait: 0 }), 'built');
+  assert.equal(recovers.calls(), 3);
+  const stuck = failing(busy, 9);
+  await assert.rejects(retryWhileBusy(stuck.build, { wait: 0 }), /Resource busy/);
+  assert.equal(stuck.calls(), 3);
+  const broken = failing('The certificate has expired.', 9);
+  await assert.rejects(retryWhileBusy(broken.build, { wait: 0 }), /expired/);
+  assert.equal(broken.calls(), 1);
 });

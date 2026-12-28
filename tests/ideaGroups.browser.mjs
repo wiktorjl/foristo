@@ -198,13 +198,14 @@ test('boundaries and summaries: create, edit, undo, drag, collapse, delete, cull
     await page.keyboard.press('Enter');
     await page.getByRole('textbox', { name: 'Summary label' }).fill('Detail');
     await page.keyboard.press('Enter');
+    await waitFor(async () => (await groups()).some(([, , name]) => name === 'Detail'), { message: 'the summary to be saved' });
     await label('Summary “Detail”, 1 idea').focus();
     await page.keyboard.press('Enter');
     await label('Summary “Detail”, 1 idea').focus();
     await page.keyboard.press('Delete');
     await label('Summary “Detail”, 1 idea').waitFor({ state: 'detached' });
     assert.equal(await page.getByRole('dialog').count(), 0, 'the selected idea is not up for deletion');
-    assert.equal((await groups()).some(([, , name]) => name === 'Detail'), false);
+    await waitFor(async () => !(await groups()).some(([, , name]) => name === 'Detail'), { message: 'the deletion to be saved' });
   });
 
   await t.test('the outline follows a drag, a collapsed branch and a reload', async () => {

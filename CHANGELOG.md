@@ -4,6 +4,16 @@ Recent features and fixes, newest first. Each image includes the changelog from 
 
 Each section is headed by the version that first included it and its UTC release date. Every merge increments the version, so a version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
 
+## 1.1.53 - 2026-12-28
+
+### Changed
+
+- The Mac download is for Apple Silicon (M1 or later) only. On an Intel Mac, build the app from the source or use Foristo in a browser.
+
+### Fixed
+
+- After you restore chosen ideas from an earlier version, keyboard shortcuts such as Undo always work on the map right away. On a busy computer, you sometimes had to click the map first.
+
 ## 1.1.52 - 2026-12-28
 
 ### Added

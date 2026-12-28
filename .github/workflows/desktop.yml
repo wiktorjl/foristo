@@ -56,14 +56,9 @@ jobs:
             arch: x64
           - name: macOS Apple Silicon
             artifact: desktop-macos-arm64
-            runner: macos-26
+            runner: macos-15
             platform: mac
             arch: arm64
-          - name: macOS Intel
-            artifact: desktop-macos-x64
-            runner: macos-26-intel
-            platform: mac
-            arch: x64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,6 +110,7 @@ jobs:
       # start on Ubuntu, so the sandbox stays on here as it does for users.
       - name: Install and test the .deb
         if: matrix.platform == 'linux'
+        timeout-minutes: 10
         env:
           APP: ${{ steps.package.outputs.app }}
           VERSION: ${{ steps.package.outputs.version }}
@@ -126,20 +122,26 @@ jobs:
           test "$(dpkg-deb --field "$deb" Version)" = "$(printf %s "$VERSION" | tr - '~')"
           sudo apt-get update
           sudo apt-get install --yes "$deb" fuse3
+          # The test crashes the app's page on purpose. These runners allow crash dumps of
+          # any size, and saving one keeps the page alive for minutes. Ubuntu's own limit is 0.
+          ulimit -c 0
           npm run test:desktop-app -- --executable "/opt/$APP/turbo" --ozone-platform=headless
 
       # An AppImage cannot install an AppArmor profile, and starts without the sandbox
       # where Ubuntu blocks it. Lift the block to test it as other distributions run it.
       - name: Test the AppImage
         if: matrix.platform == 'linux'
+        timeout-minutes: 10
         env:
           FILE: ${{ steps.package.outputs.file }}
         run: |
           sudo sysctl --ignore --write kernel.apparmor_restrict_unprivileged_userns=0
+          ulimit -c 0 # as above
           npm run test:desktop-app -- --executable "$FILE-x86_64.AppImage" --ozone-platform=headless
 
       - name: Install and test the Windows app
         if: matrix.platform == 'win'
+        timeout-minutes: 10
         shell: pwsh
         env:
           APP: ${{ steps.package.outputs.app }}
@@ -161,6 +163,7 @@ jobs:
 
       - name: Test the app in the disk image
         if: matrix.platform == 'mac'
+        timeout-minutes: 10
         env:
           APP: ${{ steps.package.outputs.app }}
           ARCH: ${{ matrix.arch }}
