@@ -33,8 +33,8 @@ export function checkAssets(names, version) {
   if (unexpected.length) throw new Error(`Not part of a release: ${unexpected.join(', ')}.`);
 }
 
-// The changelog sections newer than `previous`, newest first: a version whose run a
-// newer merge replaced has no release of its own, so the next one includes its changes.
+// The changelog sections newer than `previous`, newest first: a version that
+// was never published has no release of its own, so the next one includes its changes.
 export function changelogSections(changelog, version, previous = null) {
   const current = parseVersion(version);
   const after = previous && parseVersion(previous);
@@ -172,14 +172,17 @@ function publish({ directory, version, image, digest, attested, ...target }) {
     if (name !== CHECKSUMS && actual !== `sha256:${sums.get(name)}`) throw new Error(`${name} was not uploaded correctly.`);
   }
 
-  const [previous] = all.filter((entry) => !entry.draft && !entry.prerelease && entry.tag.startsWith('v'))
+  const others = all.filter((entry) => !entry.draft && !entry.prerelease && entry.tag.startsWith('v'))
     .map((entry) => entry.tag.slice(1))
-    .filter((name) => parseVersion(name) && compareVersions(parseVersion(name), parseVersion(version)) < 0)
+    .filter(parseVersion)
     .sort((left, right) => compareVersions(parseVersion(right), parseVersion(left)));
+  const newer = (name) => compareVersions(parseVersion(name), parseVersion(version)) > 0;
+  const previous = others.find((name) => !newer(name));
   const body = releaseNotes({ changelog: readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8'),
     version, previous, repository, image, digest, attested });
   const result = JSON.parse(gh(['api', '--method', 'PATCH', `repos/${repository}/releases/${release.id}`, '--input', '-'],
-    JSON.stringify({ body, draft: false, make_latest: 'true' })));
+    // A release that finishes late must not replace a newer one as the latest.
+    JSON.stringify({ body, draft: false, make_latest: others.some(newer) ? 'false' : 'true' })));
   console.log(`Published ${tag}: ${result.html_url}`);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Published [${brand.name} ${version}](${result.html_url}) and \`${image}:v${version}\` (\`${digest}\`).\n`);

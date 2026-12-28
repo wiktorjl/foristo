@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brand } from '../shared/branding.mjs';
+import { nextPatch } from './check-release.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 
@@ -16,9 +17,8 @@ const inputs = [
   'README.md', 'LICENSE', 'CHANGELOG.md', 'AGENTS.md', 'branding', 'docs', 'public', 'src', 'server', 'shared', 'scripts'
 ];
 
-// An unmerged build (a merge request pipeline) already carries the version its
-// merge will release. A prerelease label keeps its archive name and About dialog
-// from claiming to be that release: 1.2.3-pre.gabc1234 sorts before 1.2.3.
+// The checkout's version has usually been released already. A prerelease label
+// keeps the archive name and About dialog of a test build from claiming to be it.
 export function withPrerelease(file, version) {
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   manifest.version = version;
@@ -28,12 +28,13 @@ export function withPrerelease(file, version) {
 
 // The version a bundle or app built from this release reports. The desktop
 // app's packaging (package-desktop-app.mjs) labels prereleases the same way.
+// 1.2.4-pre.gabc1234 sorts after 1.2.3, which it was built on, and before 1.2.4.
 export function bundleVersion(release, prerelease = null) {
   if (typeof release !== 'string' || !/^[0-9A-Za-z.+-]+$/.test(release)) throw new Error('Invalid package version.');
   if (prerelease !== null && (release.includes('-') || !/^[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*$/.test(prerelease))) {
     throw new Error('Invalid prerelease label.');
   }
-  return prerelease === null ? release : `${release}-${prerelease}`;
+  return prerelease === null ? release : `${nextPatch(release)}-${prerelease}`;
 }
 
 export function packageDesktop({ sourceDirectory = repository, outputDirectory = join(repository, 'release'), prerelease = null } = {}) {

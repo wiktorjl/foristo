@@ -6,27 +6,40 @@ For local Windows, macOS, or Linux installations with Docker or Podman, start wi
 
 ## Continuous integration
 
-GitHub Actions tests every change and publishes every merge. The workflows are in [`.github/workflows/`](../.github/workflows/):
+GitHub Actions tests every change, and publishes a release when you decide to make one. The workflows are in [`.github/workflows/`](../.github/workflows/):
 
 | Workflow | Runs | Does |
 | --- | --- | --- |
-| `ci.yml` | on pull requests to `main`, or started by hand | runs the checks and builds everything a release contains, without publishing |
-| `release.yml` | on every push to `main` | runs the checks, builds, and publishes the version in `package.json` |
+| `ci.yml` | on pull requests to `main`, or started by hand | runs the checks and builds what a release contains, without publishing |
+| `ci.yml` | after every merge to `main` | runs the checks only |
+| `prepare-release.yml` | started by hand | raises the version and dates the changelog on a new branch |
+| `release.yml` | when a merge to `main` raises the version, or started by hand | runs the checks, builds, and publishes the version in `package.json` |
+| `stop-ci.yml` | when a pull request is merged or closed | stops its checks |
 
-Both use the same building blocks:
+`ci.yml` and `release.yml` use the same building blocks:
 
 - `checks.yml`: lint, JavaScript contract checks, formatting, `npm test`, every browser test in Chromium, the source bundle, and the release check. Builds start only after these pass.
 - `firefox.yml`: the tests listed in `tests/firefox-tests.txt`, whose features depend on the browser engine. They must pass on a pull request, but a release does not wait for them.
 - `image.yml`: the container image for Linux AMD64, started and tested with `scripts/smoke-container.mjs`.
 - `desktop.yml`: the [desktop app](desktop-app.md) for Linux, Windows and macOS, each built and started on its own system.
 
-Every merge must raise the version. The release check compares it with the target branch, and fails a version that is reused or skipped. A new commit cancels the tests and builds of the one before it, but never a release that is being published.
+Macs are the scarcest machines on GitHub, and a job that finds none is cancelled after a while. So a pull request builds the Mac app only if it changes the desktop app or its packaging. To build it for any other branch, start `ci.yml` by hand there (**Actions → CI → Run workflow**).
 
-A pull request's builds are attached to its run for a few days. They carry a `-pre.g<short-sha>` suffix in the filename and in **About Foristo**.
+A pull request's builds are attached to its run for a few days. The installers and the source bundle are labelled as a test build of the next version, such as `1.2.4-pre.g1a2b3c4d`, in the filename and in **About Foristo**.
+
+### Make a release
+
+Merging does not release anything. Pull requests leave the version alone and describe what they change under `## Unreleased` in `CHANGELOG.md`. When you want to release what has been merged:
+
+1. Open **Actions → Prepare a release** and choose **Run workflow**. Leave the version empty for the next patch, or enter one, such as `1.2.0`.
+2. When the run finishes, open the pull request from the link in its summary. It contains only the new version number and the dated changelog section.
+3. Merge it once **CI passed** is green. That starts `release.yml`, which publishes the version.
+
+What you merge after that goes into the next release, and neither delays nor replaces this one. If something else with changelog entries is merged before the release's pull request, close it, delete its branch and start again. The release check fails if entries are left under `## Unreleased`.
 
 ### What a release contains
 
-Each release is on the [Releases page](https://github.com/wiktorjl/foristo/releases) under the tag `v<version>`, with the installers, the [source bundle](desktop.md#produce-a-distributable-bundle), a `SHA256SUMS` file, and the version's changelog. If a newer merge replaced a run before it could publish, the next release lists its changes too.
+Each release is on the [Releases page](https://github.com/wiktorjl/foristo/releases) under the tag `v<version>`, with the installers, the [source bundle](desktop.md#produce-a-distributable-bundle), a `SHA256SUMS` file, and the version's changelog. If a version was never published, the next release lists its changes too.
 
 The container image is `ghcr.io/wiktorjl/foristo`, tagged `v<version>`, `sha-<commit>`, `sha-<short commit>` and `latest`. The release build is pushed as `candidate-<run>` first and tested from the registry. The digest that passed then gets the release tags, so nothing is rebuilt after the test.
 
@@ -38,13 +51,13 @@ In a public repository, the files and the image also get [attestations](https://
 
 The files are uploaded to a draft release, then the image gets its tags, and last the draft is made public. Until then nobody sees a half-finished release. Choose **Re-run failed jobs** on the run: it replaces the draft and keeps an image that already has its version tag. A published version is never changed, and a tag that names another commit stops the release.
 
-If `main` has moved on since, the re-run publishes nothing and the newer commit's run makes the next release. You can delete the draft it left behind.
+If the release needs a fix, merge the fix without raising the version. Then choose **Actions → Release → Run workflow** on `main`, which publishes the version that is still missing. If the image already has its version tag, that version belongs to the earlier commit, and you need to prepare the next one instead.
 
 ### Repository settings
 
 These are not part of the workflows, so a fork must set them too:
 
-- **Settings → Branches** (or **Rules**): protect `main`, require pull requests, require the check **CI passed**, and require branches to be up to date before merging. The last one makes the release check compare with the current `main`. Private repositories need GitHub Pro or Team for this.
+- **Settings → Branches** (or **Rules**): protect `main`, require pull requests, and require the check **CI passed**. Requiring branches to be up to date before merging is optional: it finds conflicts between two changes before the merge, and the checks on `main` find them after it. Private repositories need GitHub Pro or Team for this.
 - **Settings → General → Releases**: enable release immutability, so that nobody can change a published release or its tag.
 - **Settings → Actions → General**: the workflows ask for the permissions they need, so the default can stay **Read repository contents**.
 - After the first release, check under the package's settings that it is linked to this repository, and choose its visibility.
@@ -144,7 +157,7 @@ The supplied Quadlet unit already sets `Environment=TURBO_BASE_PATH=/turbo/`; ed
 
 ### systemd Quadlet (no compose plugin required)
 
-The supplied unit runs `ghcr.io/wiktorjl/foristo:latest`, published to the GitHub Container Registry (GHCR) by [the release workflow](#continuous-integration) after the checks pass on `main`. Every merge moves that tag; to decide yourself when to update, [pin a release](#pin-a-release). The image is for Linux AMD64.
+The supplied unit runs `ghcr.io/wiktorjl/foristo:latest`, published to the GitHub Container Registry (GHCR) by [the release workflow](#continuous-integration) after its checks pass. Every release moves that tag; to decide yourself when to update, [pin a release](#pin-a-release). The image is for Linux AMD64.
 
 The image is public, so no registry login is needed. The unit names `~/.config/containers/auth.json` as its credentials file for startup pulls and automatic updates, and Podman can refuse to pull when a file named this way is missing. The commands below create an empty one unless you already have it.
 
@@ -208,7 +221,7 @@ If you also logged in without `--authfile`, run `podman logout registry.gitlab.c
 
 ### Pin a release
 
-`:latest` moves with every merge to `main`, so an automatic update or a new pull can bring a version you have not read about, and upgrade your database with it. Each release also has a `v<version>` tag that never moves. To stay on one until you choose otherwise, name it in the unit:
+`:latest` moves with every release, so an automatic update or a new pull can bring a version you have not read about, and upgrade your database with it. Each release also has a `v<version>` tag that never moves. To stay on one until you choose otherwise, name it in the unit:
 
 ```ini
 Image=ghcr.io/wiktorjl/foristo:v1.1.52

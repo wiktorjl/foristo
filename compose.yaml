@@ -10,7 +10,7 @@ services:
     # This image is built locally or loaded from an archive, never pulled.
     # To run a published image instead, name a release, such as
     # ghcr.io/wiktorjl/foristo:v1.1.52, remove pull_policy and
-    # start without --build. Every merge moves the registry's :latest tag.
+    # start without --build. Every release moves the registry's :latest tag.
     pull_policy: never
     restart: unless-stopped
     ports:

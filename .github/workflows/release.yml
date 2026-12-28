@@ -1,29 +1,75 @@
-# Every push to main is the release named in package.json: test it, build it, publish it.
+# Publishes the version in package.json when a merge to main raises it: test, build,
+# publish. prepare-release.yml makes that change. Merges that keep the version publish
+# nothing. Running this by hand publishes the version on main if it is not out yet,
+# for a release that needed a fix.
 name: Release
 
 on:
   push:
     branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
 
 permissions: {}
 
-# A newer push replaces the tests and builds of an older one, but never an ongoing
-# publication. Re-running an old run must not cancel a newer one, so only first attempts do.
+# Each release runs to its end, whatever is merged meanwhile. Only publishing is
+# serialized.
 jobs:
+  plan:
+    name: Decide whether to release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          MAIN: refs/heads/${{ github.event.repository.default_branch }}
+        run: |
+          version="$(jq -r .version package.json)"
+          decide() {
+            echo "::notice::$2"
+            echo "release=$1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$GITHUB_REF" != "$MAIN" ]; then
+            echo "::error::Releases are made from $MAIN only."
+            exit 1
+          fi
+          # Unknown after a force push; then only the published releases decide.
+          if [ "$EVENT" = push ] && before="$(git show "$BEFORE:package.json" 2>/dev/null)" &&
+            [ "$(jq -r .version <<< "$before")" = "$version" ]; then
+            decide false "The version is still $version, so there is nothing to release."
+          fi
+          published="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')"
+          if grep -Fxq "v$version" <<< "$published"; then
+            decide false "$version is already published."
+          fi
+          decide true "Releasing $version."
+
   checks:
     name: Checks
-    concurrency:
-      group: release-checks
-      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/checks.yml
+    with:
+      release: true
 
   firefox:
     name: Browser engines
-    concurrency:
-      group: release-firefox
-      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/firefox.yml
@@ -31,9 +77,6 @@ jobs:
   image:
     name: Container image
     needs: checks
-    concurrency:
-      group: release-image
-      cancel-in-progress: ${{ github.run_attempt == 1 }}
     permissions:
       contents: read
       packages: write
@@ -45,9 +88,6 @@ jobs:
   desktop:
     name: Desktop app
     needs: checks
-    concurrency:
-      group: release-desktop
-      cancel-in-progress: ${{ github.run_attempt == 1 }}
     permissions:
       contents: read
     uses: ./.github/workflows/desktop.yml
@@ -85,35 +125,17 @@ jobs:
       TURBO_COMMIT_SHA: ${{ github.sha }}
       TURBO_IMAGE: ${{ needs.image.outputs.image }}
     steps:
-      # Publication is serialized, so checking main's head here keeps an older run from
-      # moving `latest` backward.
-      - name: Check that this is still the newest commit
-        id: head
-        env:
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)"
-          test -n "$head"
-          if [ "$head" = "$GITHUB_SHA" ]; then
-            echo 'current=true' >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$DEFAULT_BRANCH has moved to $head, whose own run publishes the next release. Nothing published for $TURBO_VERSION."
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.head.outputs.current == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.head.outputs.current == 'true'
         with:
           path: release-assets
           merge-multiple: true
 
       - name: Prepare the draft release
         id: draft
-        if: steps.head.outputs.current == 'true'
         run: node scripts/publish-release.mjs draft --assets release-assets
 
       # Attestations need a public repository, or GitHub Enterprise Cloud.
@@ -131,7 +153,6 @@ jobs:
           subject-digest: ${{ needs.image.outputs.digest }}
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: steps.head.outputs.current == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -139,13 +160,11 @@ jobs:
 
       - name: Publish the container image
         id: image
-        if: steps.head.outputs.current == 'true'
         env:
           TURBO_VERIFIED_IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
         run: sh scripts/publish-image.sh
 
       - name: Publish the release
-        if: steps.head.outputs.current == 'true'
         env:
           TURBO_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           TURBO_ATTESTED: ${{ github.event.repository.visibility == 'public' }}
