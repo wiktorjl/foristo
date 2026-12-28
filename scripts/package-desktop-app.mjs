@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -69,15 +69,25 @@ export function dependencyTarget(platform, arch) {
 // Without one it is signed ad hoc, which Apple Silicon requires: it runs on
 // the Mac that built it, and other Macs must allow it once (docs/desktop-app.md).
 // The hardened runtime would refuse ad hoc signed libraries such as sharp's.
+// With a certificate, a build that cannot sign fails instead of coming out unsigned.
 // codesign exists only on macOS, so a Mac app built elsewhere stays unsigned
 // and serves only for inspection.
 export function macSigning({ onMac = process.platform === 'darwin', env = process.env } = {}) {
   if (!onMac) return { identity: null, hardenedRuntime: false };
-  if (env.CSC_LINK || env.CSC_NAME) return { hardenedRuntime: true };
-  return { identity: '-', hardenedRuntime: false };
+  if (env.CSC_LINK || env.CSC_NAME) return { hardenedRuntime: true, forceCodeSigning: true };
+  return { identity: '-', hardenedRuntime: false, notarize: false };
 }
 
-export function builderConfig({ outputDirectory, electronVersion, signing = macSigning() }) {
+// CI passes a signing secret that is not configured as an empty string, which
+// electron-builder would take for a certificate path.
+export function dropEmptySigningVariables(env = process.env) {
+  for (const name of Object.keys(env)) {
+    if (/^(?:WIN_)?CSC_|^APPLE_/.test(name) && !env[name].trim()) delete env[name];
+  }
+  return env;
+}
+
+export function builderConfig({ outputDirectory, electronVersion, signing = macSigning(), env = process.env }) {
   const icons = join(desktop, 'icons');
   const entitlements = join(desktop, 'entitlements.mac.plist');
   return {
@@ -92,8 +102,11 @@ export function builderConfig({ outputDirectory, electronVersion, signing = macS
     nodeGypRebuild: false,
     buildDependenciesFromSource: false,
     artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
+    // The default AppImage runtime needs FUSE 2, which current distributions
+    // no longer install; this one brings its own.
+    toolsets: { appimage: '1.0.3' },
     mac: {
-      target: ['dmg', 'zip'],
+      target: ['dmg'],
       icon: join(icons, 'icon.icns'),
       category: 'public.app-category.productivity',
       ...signing,
@@ -101,8 +114,10 @@ export function builderConfig({ outputDirectory, electronVersion, signing = macS
       entitlementsInherit: entitlements,
       extendInfo: { NSMicrophoneUsageDescription: `${brand.name} records voice notes when you ask it to.` }
     },
-    win: { target: ['nsis'], icon: join(icons, 'icon.ico') },
-    nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, deleteAppDataOnUninstall: false },
+    // Block maps serve only automatic updates.
+    dmg: { writeUpdateInfo: false },
+    win: { target: ['nsis'], icon: join(icons, 'icon.ico'), forceCodeSigning: Boolean(env.WIN_CSC_LINK || env.CSC_LINK) },
+    nsis: { differentialPackage: false, oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, deleteAppDataOnUninstall: false },
     linux: {
       target: ['AppImage', 'deb'],
       icon: join(icons, 'png'),
@@ -111,6 +126,11 @@ export function builderConfig({ outputDirectory, electronVersion, signing = macS
       category: 'Office',
       synopsis: 'Mind mapping and idea capture',
       maintainer: brand.name
+    },
+    // electron-builder's own list, and the sound library that Electron links to.
+    deb: {
+      depends: ['libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1', 'libsecret-1-0',
+        'libasound2t64 | libasound2']
     }
   };
 }
@@ -152,7 +172,15 @@ export async function packageDesktopApp({ prerelease = null, unpackedOnly = fals
   const version = bundleVersion(root.version, prerelease);
   execFileSync(process.execPath, [join(repository, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], { cwd: repository, stdio: 'inherit' });
 
-  const stage = mkdtempSync(join(tmpdir(), 'turbo-app-'));
+  dropEmptySigningVariables();
+  const signing = macSigning();
+  // electron-builder skips signing in pull request builds to protect certificates.
+  // Ad hoc signing uses none, and the app needs it to start on Apple Silicon.
+  if (signing.identity === '-') process.env.CSC_FOR_PULL_REQUEST = 'true';
+
+  // The real path: Windows can give the temporary folder's short name (RUNNER~1),
+  // which electron-builder does not match with the long paths npm reports.
+  const stage = mkdtempSync(join(realpathSync.native(tmpdir()), 'turbo-app-'));
   try {
     const appDirectory = join(stage, 'app');
     mkdirSync(appDirectory);
@@ -173,11 +201,11 @@ export async function packageDesktopApp({ prerelease = null, unpackedOnly = fals
       projectDir: appDirectory,
       publish: 'never',
       targets: target.createTarget(unpackedOnly ? 'dir' : null, builder.Arch[arch]),
-      config: builderConfig({ outputDirectory, electronVersion })
+      config: builderConfig({ outputDirectory, electronVersion, signing })
     });
     return { version, outputDirectory, artifacts };
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    rmSync(stage, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

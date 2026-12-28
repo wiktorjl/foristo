@@ -10,11 +10,12 @@ build contains newly merged work. Update both root `version` fields in
 
 The new patch must be exactly one higher than the target branch's version at
 merge time, not when the branch started. Two branches making the same bump merge
-without a Git conflict, so the `release-check` CI job (`scripts/check-release.mjs`)
-compares against the target branch and fails a reused or skipped version. If the
-default branch moved after you bumped, bump again (and rename your changelog
-section). Versions use plain `MAJOR.MINOR.PATCH`; only unmerged desktop bundles
-get a `-pre.g<sha>` prerelease label, applied by CI, never in `package.json`.
+without a Git conflict, so the `release-check` job in `.github/workflows/checks.yml`
+(`scripts/check-release.mjs`) compares against the target branch and fails a
+reused or skipped version. If the default branch moved after you bumped, bump
+again (and rename your changelog section). Versions use plain
+`MAJOR.MINOR.PATCH`; only unmerged desktop bundles get a `-pre.g<sha>`
+prerelease label, applied by CI, never in `package.json`.
 
 Only the user decides when to increment the major (first) or minor (second)
 number. Never change those on your own; if the user asks for a major or minor
@@ -34,6 +35,18 @@ add entries for test-only changes, internal refactors, or documentation edits
 unless they change how users install or operate the app. Preserve older entries.
 Do not invent release dates or commit SHAs. The image embeds this file as-is,
 so only describe features and fixes present in the checkout.
+
+## Releases
+
+Every push to `main` publishes the version in `package.json`: a GitHub Release
+tagged `v<version>` with the desktop installers and source bundle, and the
+container image. Its notes are the version's changelog section, so write entries
+for the people who read them there. Pull requests build the same files without
+publishing. `docs/deployment.md` describes the workflows.
+
+`scripts/publish-release.mjs` lists the files a release must contain; change it
+together with the packaging. Pin every action to a full commit SHA with its
+version in a comment.
 
 ## Branding
 

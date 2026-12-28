@@ -47,16 +47,17 @@ Run `npm run screenshots` to regenerate these images from the current build.
 
 ## Desktop app
 
-Foristo also runs as a desktop app for macOS, Windows and Linux, in its own window and without Docker or a browser. On macOS, [download the installer for Apple Silicon or Intel](docs/desktop-app.md#macos).
+Foristo also runs as a desktop app for Windows, macOS and Linux, in its own window and without Docker or a browser. Download the file for your computer from the [latest release](https://github.com/wiktorjl/foristo/releases/latest):
 
-To build the installers yourself, use Node.js 24+:
+| Your computer | File |
+| --- | --- |
+| Windows (x64) | `Foristo-<version>-win-x64.exe` |
+| Mac with Apple Silicon (M1 or later) | `Foristo-<version>-mac-arm64.dmg` |
+| Mac with an Intel processor | `Foristo-<version>-mac-x64.dmg` |
+| Debian and Ubuntu (x64) | `Foristo-<version>-linux-amd64.deb` |
+| Other Linux distributions (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
 
-```bash
-npm ci && npm ci --prefix desktop
-npm run package:desktop-app
-```
-
-They appear in `release/app/`. See the [desktop app guide](docs/desktop-app.md) for installing on each platform, where your data is kept, backups, and moving an existing container installation into the app.
+The apps are not signed yet, so macOS and Windows warn you the first time. See the [desktop app guide](docs/desktop-app.md) for [installing on each system and checking the download](docs/desktop-app.md#install), where your data is kept, backups, moving an existing container installation into the app, and building the installers yourself.
 
 ## Run locally with Docker or Podman
 
@@ -69,6 +70,8 @@ docker compose -p turbo-desktop up -d --build
 For Podman with a Compose provider, use `podman compose -p turbo-desktop up -d --build`.
 
 Open **http://localhost:3000** and create an account. The app is accessible only from your computer by default; maps, uploads, and settings persist in the `turbo-data` volume. No host Node.js installation or private registry login is needed. The first build downloads dependencies; subsequent local use can run without an internet connection, except for configured remote AI services.
+
+Each release is also published as a container image, `ghcr.io/wiktorjl/foristo` (Linux x64), tagged `v<version>` and `latest`. To run it on a server, see [deployment](docs/deployment.md).
 
 See the [desktop installation guide](docs/desktop.md) for Windows/macOS/Linux setup, Podman without Compose, updates, backups, and distributing a desktop bundle.
 

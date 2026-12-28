@@ -52,7 +52,9 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
   const command = executable
     ? { executablePath: executable, args: electronArgs }
     : { executablePath: createRequire(join(desktop, 'package.json'))('electron'), args: [...electronArgs, desktop] };
-  const launch = () => electron.launch({ ...command, env });
+  // Without chromiumSandbox, Playwright turns the sandbox off on Linux.
+  const sandboxed = !electronArgs.includes('--no-sandbox');
+  const launch = () => electron.launch({ ...command, env, chromiumSandbox: sandboxed });
   const signedIn = (window) => window.getByRole('button', { name: 'Settings and account', exact: true }).waitFor({ timeout: 30_000 });
 
   try {
@@ -62,6 +64,7 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
       const window = await first.firstWindow();
       await window.waitForLoadState('domcontentloaded');
       assert.equal(window.url(), 'turbo://app/', 'The window shows the app at its fixed origin');
+      assert.equal(await first.evaluate(({ app }) => app.commandLine.hasSwitch('no-sandbox')), !sandboxed, 'Chromium runs in its sandbox');
       await window.getByRole('form', { name: 'Create account' }).or(window.getByRole('form', { name: 'Sign in' })).waitFor();
 
       const session = await window.evaluate(async () => {
@@ -129,7 +132,7 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
       assert.match(readFileSync(exported, 'utf8'), /<\/opml>\s*$/, 'The saved export is complete');
       await openProjectImport(window);
       const importing = window.getByRole('dialog', { name: 'Import project', exact: true });
-      await importing.getByLabel('OPML file').setInputFiles(exported);
+      await importing.getByLabel(/^Xmind, MindManager/).setInputFiles(exported);
       await importing.getByRole('button', { name: 'Import project' }).click();
       await importing.waitFor({ state: 'detached', timeout: 30_000 });
       const projects = await window.evaluate(async (token) => (await (await fetch('api/maps?view=metadata', { headers: { Authorization: `Bearer ${token}` } })).json()).maps.length, session.token);
@@ -253,7 +256,8 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
       await relaunched.close();
     }
   } finally {
-    rmSync(userData, { recursive: true, force: true });
+    // Windows can hold a closed app's files for a moment.
+    rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

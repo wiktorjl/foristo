@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Enforces the release rules in AGENTS.md against the branch being merged into
-// (merge requests) or the previous default-branch head (default-branch pushes).
+// (pull requests) or the previous default-branch head (default-branch pushes).
 // Identical version bumps on two branches merge without a Git conflict, so only
 // this comparison can tell that the second merge did not produce a new version.
 
@@ -23,7 +23,8 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-export function checkRelease({ head, base }) {
+// Without a base (the first push of a repository), only the checkout itself is checked.
+export function checkRelease({ head, base = null }) {
   const errors = [];
   const version = JSON.parse(head.packageJson).version;
   const lock = JSON.parse(head.packageLock);
@@ -31,11 +32,11 @@ export function checkRelease({ head, base }) {
     errors.push(`package-lock.json root versions (${lock.version}, ${lock.packages?.['']?.version}) must match package.json (${version}).`);
   }
   const current = parseVersion(version);
+  if (!current) errors.push(`package.json version ${version} must be MAJOR.MINOR.PATCH.`);
+  if (!base) return { version, errors };
   const baseVersion = JSON.parse(base.packageJson).version;
   const previous = parseVersion(baseVersion);
-  if (!current) {
-    errors.push(`package.json version ${version} must be MAJOR.MINOR.PATCH.`);
-  } else if (previous) {
+  if (current && previous) {
     const sameRelease = current[0] === previous[0] && current[1] === previous[1];
     if (compareVersions(current, previous) <= 0) {
       errors.push(`Version ${version} must be higher than ${baseVersion} on the target branch. If it moved since you branched, increment the patch again.`);
@@ -72,11 +73,12 @@ function fromRevision(revision) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  if (args.length !== 2 || args[0] !== '--base') {
-    console.error('Usage: node scripts/check-release.mjs --base <git revision>');
+  const first = args.length === 1 && args[0] === '--no-base';
+  if (!first && (args.length !== 2 || args[0] !== '--base')) {
+    console.error('Usage: node scripts/check-release.mjs --base <git revision> | --no-base');
     process.exit(2);
   }
-  const { version, errors } = checkRelease({ head: fromWorkingTree(process.cwd()), base: fromRevision(args[1]) });
+  const { version, errors } = checkRelease({ head: fromWorkingTree(process.cwd()), base: first ? null : fromRevision(args[1]) });
   if (errors.length) {
     for (const error of errors) console.error(`Release check: ${error}`);
     process.exit(1);

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { encodeIcns, encodeIco, ICNS_TYPES, ICO_SIZES, LINUX_SIZES } from '../scripts/generate-desktop-icons.mjs';
-import { APP_INPUTS, FRONTEND_PACKAGES, appManifest, builderConfig, dependencyTarget, macSigning } from '../scripts/package-desktop-app.mjs';
+import { APP_INPUTS, FRONTEND_PACKAGES, appManifest, builderConfig, dependencyTarget, dropEmptySigningVariables, macSigning } from '../scripts/package-desktop-app.mjs';
 import { brand } from '../shared/branding.mjs';
 
 const require = createRequire(import.meta.url);
@@ -150,12 +150,31 @@ test('each platform gets its own sharp build and macOS signing that can launch',
   assert.deepEqual(dependencyTarget('darwin', 'arm64'), ['--os=darwin', '--cpu=arm64']);
   assert.deepEqual(dependencyTarget('win32', 'x64'), ['--os=win32', '--cpu=x64']);
 
-  assert.deepEqual(macSigning({ onMac: true, env: {} }), { identity: '-', hardenedRuntime: false });
-  assert.deepEqual(macSigning({ onMac: true, env: { CSC_NAME: 'Developer ID Application: Example' } }), { hardenedRuntime: true });
+  assert.deepEqual(macSigning({ onMac: true, env: {} }), { identity: '-', hardenedRuntime: false, notarize: false });
+  assert.deepEqual(macSigning({ onMac: true, env: { CSC_NAME: 'Developer ID Application: Example' } }), { hardenedRuntime: true, forceCodeSigning: true });
   assert.deepEqual(macSigning({ onMac: false, env: { CSC_NAME: 'Developer ID Application: Example' } }), { identity: null, hardenedRuntime: false });
 
   const config = builderConfig({ outputDirectory: 'release/app', electronVersion: '1.0.0', signing: macSigning({ onMac: true, env: {} }) });
   assert.equal(config.mac.identity, '-');
   assert.match(config.mac.extendInfo.NSMicrophoneUsageDescription, /voice notes/);
   for (const file of [config.mac.icon, config.mac.entitlements, config.win.icon, config.linux.icon]) assert.ok(existsSync(file), file);
+});
+
+test('signing secrets that are not configured leave a build unsigned, and a certificate must be used', () => {
+  const env = dropEmptySigningVariables({ CSC_LINK: '', CSC_KEY_PASSWORD: '', WIN_CSC_LINK: ' ', APPLE_ID: '', PATH: '', CSC_NAME: 'Example' });
+  assert.deepEqual(env, { PATH: '', CSC_NAME: 'Example' });
+
+  const config = (variables) => builderConfig({ outputDirectory: 'release/app', electronVersion: '1.0.0', env: variables,
+    signing: macSigning({ onMac: true, env: variables }) });
+  assert.equal(config({}).win.forceCodeSigning, false);
+  assert.equal(config({}).mac.forceCodeSigning, undefined);
+  assert.equal(config({ WIN_CSC_LINK: 'certificate.pfx' }).win.forceCodeSigning, true);
+  assert.equal(config({ CSC_LINK: 'certificate.p12' }).mac.forceCodeSigning, true);
+});
+
+test('each platform builds only the installers people download', () => {
+  const config = builderConfig({ outputDirectory: 'release/app', electronVersion: '1.0.0' });
+  assert.deepEqual([config.mac.target, config.win.target, config.linux.target], [['dmg'], ['nsis'], ['AppImage', 'deb']]);
+  assert.equal(config.dmg.writeUpdateInfo, false);
+  assert.equal(config.nsis.differentialPackage, false);
 });

@@ -6,54 +6,49 @@ The desktop app is Foristo in its own window on macOS, Windows or Linux, with no
 
 To run Foristo in a container instead, see [Run Foristo on your desktop](desktop.md).
 
-## Build the app
-
-Build on the operating system you are building for. A Mac app can only be signed and packed into a disk image on macOS; Windows and Linux builds are made on Windows and Linux. You need **Node.js 24+** and this repository:
-
-```bash
-npm ci
-npm ci --prefix desktop
-npm run package:desktop-app
-```
-
-`npm ci --prefix desktop` installs Electron and the packaging tools. They are kept apart from the server's dependencies, so container builds never download them. The first build downloads Electron for the target platform (about 100 MB) and caches it.
-
-The installers appear in `release/app/`:
-
-| Platform | Files |
-| --- | --- |
-| macOS | `Foristo-<version>-mac-<arch>.dmg` and `.zip` |
-| Windows | `Foristo-<version>-win-<arch>.exe` (installer) |
-| Linux | `Foristo-<version>-linux-<arch>.AppImage` and `.deb` |
-
-The app is built for the computer's own processor. Add `-- --arch x64` or `-- --arch arm64` to build for the other one, for example an Intel Mac build on Apple Silicon: `npm run package:desktop-app -- --arch x64`. `-- --dir` builds only the unpacked app, which is quicker for testing. `-- --prerelease <label>` labels an unmerged build as a prerelease, as the [container bundle](desktop.md#produce-a-distributable-bundle) does.
-
 ## Install
+
+Download the file for your computer from the [latest release](https://github.com/wiktorjl/foristo/releases/latest). While the repository is private, sign in to GitHub with an account that has access to it first.
+
+| Your computer | File |
+| --- | --- |
+| Windows (x64) | `Foristo-<version>-win-x64.exe` |
+| Mac with Apple Silicon (M1 or later) | `Foristo-<version>-mac-arm64.dmg` |
+| Mac with an Intel processor | `Foristo-<version>-mac-x64.dmg` |
+| Debian, Ubuntu and distributions based on them (x64) | `Foristo-<version>-linux-amd64.deb` |
+| Other Linux distributions (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
+
+To see which processor a Mac has, open **Apple menu → About This Mac**. For Linux on ARM, [build the app](#build-the-app) yourself.
+
+The downloads are not signed with an Apple or Microsoft certificate yet, so macOS and Windows warn you the first time. The steps below show how to continue. Check the download first.
+
+### Check the download
+
+Each release has a file named `SHA256SUMS`. Download it to the same folder as the installer and open a terminal there.
+
+- **Linux:** `sha256sum --check --ignore-missing SHA256SUMS`
+- **macOS:** `shasum -a 256 --check --ignore-missing SHA256SUMS`
+- **Windows (PowerShell):** run `Get-FileHash Foristo-*.exe` and compare the hash with the installer's line in `SHA256SUMS`. Upper and lower case do not matter.
+
+On Linux and macOS, the installer's name followed by `OK` means that the download is intact.
 
 ### macOS
 
-Download the installer from the latest successful GitLab pipeline on `main` for [Apple Silicon (arm64)](https://gitlab.com/wiktorjl/turbo-maps/-/jobs/artifacts/main/download?job=build-macos-dmg%3A%20%5Barm64%5D) or [Intel (x64)](https://gitlab.com/wiktorjl/turbo-maps/-/jobs/artifacts/main/download?job=build-macos-dmg%3A%20%5Bx64%5D). Check **Apple menu → About This Mac** if you're unsure. Foristo requires macOS 13 Ventura or later.
+Foristo requires macOS 13 Ventura or later. Open the `.dmg` and drag **Foristo** to **Applications**.
 
-Unzip the download and open `release/app/`. To check the download, run `shasum -a 256 -c *.dmg.sha256` in that folder. Open the `.dmg` and drag **Foristo** to **Applications**.
-
-A build made without an Apple Developer ID is signed only ad hoc. It opens normally on the Mac that built it. Another Mac blocks its first launch because Apple cannot check it. To allow it, try to open Foristo once, then open **System Settings → Privacy & Security** and choose **Open Anyway** next to the message about Foristo. Alternatively, run `xattr -dr com.apple.quarantine /Applications/Foristo.app` in Terminal.
-
-To distribute a signed and notarized app, build on a Mac that has a **Developer ID Application** certificate:
-
-- Set `CSC_NAME` to the certificate's name in your keychain, or set `CSC_LINK` and `CSC_KEY_PASSWORD` to a `.p12` file and its password. The app then runs under the hardened runtime.
-- To notarize it as well, also set either `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, or `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`.
+macOS blocks the first launch of an unsigned download because Apple cannot check it. To allow it, try to open Foristo once, then open **System Settings → Privacy & Security** and choose **Open Anyway** next to the message about Foristo. Alternatively, run `xattr -dr com.apple.quarantine /Applications/Foristo.app` in Terminal.
 
 The first time you record a voice note, macOS asks whether Foristo may use the microphone.
 
 ### Windows
 
-Run the installer. It asks whether to install Foristo for you or for everyone on the computer, and where. An installer without a code-signing certificate triggers a SmartScreen warning: choose **More info → Run anyway**.
+Run the installer. SmartScreen warns about an unsigned installer: choose **More info → Run anyway**. The installer asks whether to install Foristo for you or for everyone on the computer, and where.
 
 ### Linux
 
-On Debian and Ubuntu, install the `.deb` with `sudo apt install ./Foristo-<version>-linux-<arch>.deb`, then start **Foristo** from your applications. The package includes the AppArmor profile that Ubuntu 24.04 and later need for Chromium's sandbox.
+On Debian and Ubuntu, install the `.deb` with `sudo apt install ./Foristo-<version>-linux-amd64.deb`, then start **Foristo** from your applications. The package includes the AppArmor profile that Ubuntu 24.04 and later need for Chromium's sandbox.
 
-On other distributions, make the AppImage executable (`chmod +x Foristo-*.AppImage`) and run it. On Ubuntu 24.04 and later, an AppImage stops at start-up with a message about the "SUID sandbox helper", because AppArmor blocks the sandbox it needs. Use the `.deb` there.
+On other distributions, make the AppImage executable (`chmod +x Foristo-*.AppImage`) and run it. Where the system blocks unprivileged user namespaces, as Ubuntu 24.04 and later do, the AppImage runs without Chromium's sandbox. Use the `.deb` there.
 
 ## Use
 
@@ -104,9 +99,64 @@ Your accounts and passwords come with the data. Run only one of the two installa
 
 ## Update or uninstall
 
-There are no automatic updates yet. To update, install the newer build over the old one: replace the app in Applications, run the new installer, or install the new `.deb`. Your data folder is kept. On a Mac, updating from version 1.1.31 or older leaves the old **Turbo** app in Applications: quit it and move it to the Trash. Both apps use the same projects. On start, Foristo first saves a backup in `backups/`, then upgrades the database. The backup from before an upgrade is kept for at least 90 days, unless a later upgrade replaces it. If uploaded files are missing or damaged, Foristo still starts, and **File → Show Logs** lists them. An older version of Foristo refuses to open data that a newer version has upgraded, and changes nothing. Install the newer version again, or restore the backup from before the upgrade.
+There are no automatic updates yet. To update, download the [latest release](https://github.com/wiktorjl/foristo/releases/latest) and install it over the old version: replace the app in Applications, run the new installer, or install the new `.deb`. Your data folder is kept. On a Mac, updating from version 1.1.31 or older leaves the old **Turbo** app in Applications: quit it and move it to the Trash. Both apps use the same projects. On start, Foristo first saves a backup in `backups/`, then upgrades the database. The backup from before an upgrade is kept for at least 90 days, unless a later upgrade replaces it. If uploaded files are missing or damaged, Foristo still starts, and **File → Show Logs** lists them. An older version of Foristo refuses to open data that a newer version has upgraded, and changes nothing. Install the newer version again, or restore the backup from before the upgrade.
 
 Uninstalling (moving the app to the Trash, using **Apps & features**, or `sudo apt remove turbo`) leaves the data folder in place. Delete it yourself only when you no longer need your projects.
+
+## Build the app
+
+You need this only to change Foristo, or for a computer that the releases do not cover. Build on the operating system you are building for. A Mac app can only be signed and packed into a disk image on macOS; Windows and Linux builds are made on Windows and Linux. You need **Node.js 24+** and this repository:
+
+```bash
+npm ci
+npm ci --prefix desktop
+npm run package:desktop-app
+```
+
+`npm ci --prefix desktop` installs Electron and the packaging tools. They are kept apart from the server's dependencies, so container builds never download them. The first build downloads Electron for the target platform (about 100 MB) and caches it.
+
+The installers appear in `release/app/`:
+
+| Platform | Files |
+| --- | --- |
+| macOS | `Foristo-<version>-mac-<arch>.dmg` |
+| Windows | `Foristo-<version>-win-<arch>.exe` (installer) |
+| Linux | `Foristo-<version>-linux-<arch>.AppImage` and `.deb` |
+
+`<arch>` is `x64` or `arm64`. Linux packages use their formats' own names for x64: `x86_64` for the AppImage and `amd64` for the `.deb`.
+
+The app is built for the computer's own processor. Add `-- --arch x64` or `-- --arch arm64` to build for the other one, for example an Intel Mac build on Apple Silicon: `npm run package:desktop-app -- --arch x64`. `-- --dir` builds only the unpacked app, which is quicker for testing. `-- --prerelease <label>` labels an unmerged build as a prerelease, as the [container bundle](desktop.md#produce-a-distributable-bundle) does.
+
+A Mac app built without an Apple Developer ID is signed only ad hoc. It opens normally on the Mac that built it, and other Macs [must allow it once](#macos).
+
+### Sign the app
+
+To build a signed and notarized Mac app, use a Mac that has a **Developer ID Application** certificate:
+
+- Set `CSC_NAME` to the certificate's name in your keychain, or set `CSC_LINK` and `CSC_KEY_PASSWORD` to a `.p12` file and its password. The app then runs under the hardened runtime.
+- To notarize it as well, also set either `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`, or `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`.
+
+To sign the Windows installer, set `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` to a `.pfx` file and its password. Certificate authorities now issue most code-signing keys only on hardware or in a cloud service, which this build does not support yet.
+
+If a certificate is set but cannot be used, the build fails instead of producing an unsigned app.
+
+### Release builds
+
+The [release workflow](deployment.md#continuous-integration) builds every file in the table under [Install](#install) on its own operating system, installs it and runs the [app test](#develop-and-test) on it. Pull requests do the same with prerelease builds and never publish them.
+
+Releases are unsigned until you add these secrets to the GitHub repository, under **Settings → Secrets and variables → Actions**. Encode a certificate file as one line, for example with `base64 -w0 certificate.p12` on Linux or `base64 -i certificate.p12` on macOS.
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_CSC_LINK` | Developer ID Application certificate (`.p12`), base64 |
+| `MACOS_CSC_KEY_PASSWORD` | Its password |
+| `APPLE_ID` | Apple Account email, for notarization |
+| `APPLE_APP_SPECIFIC_PASSWORD` | [App-specific password](https://support.apple.com/102654) of that account |
+| `APPLE_TEAM_ID` | Apple Developer team ID |
+| `WINDOWS_CSC_LINK` | Windows code-signing certificate (`.pfx`), base64 |
+| `WINDOWS_CSC_KEY_PASSWORD` | Its password |
+
+Pull request builds never receive them.
 
 ## Develop and test
 

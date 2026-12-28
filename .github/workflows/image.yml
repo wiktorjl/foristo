@@ -1,0 +1,105 @@
+# Build the container image once and smoke test it. A release also pushes it, as a
+# candidate: the digest this workflow returns is the one that passed the test, and
+# scripts/publish-image.sh gives that digest its release tags without rebuilding it.
+name: Container image
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version in package.json, for the image label
+        type: string
+        required: true
+      push:
+        description: Push the image to the registry as a candidate and test it from there
+        type: boolean
+        default: false
+    outputs:
+      image:
+        description: The image's name in the registry, without a tag
+        value: ${{ jobs.image.outputs.image }}
+      digest:
+        description: The digest that passed the smoke test, or empty if nothing was pushed
+        value: ${{ jobs.image.outputs.digest }}
+
+# No `permissions` here on purpose. A called workflow can only narrow what its caller
+# grants, and asking for more stops the whole run before it starts. The calling job
+# grants `contents: read`, and `packages: write` as well when `push` is true.
+
+jobs:
+  image:
+    name: Build and test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    outputs:
+      image: ${{ steps.source.outputs.image }}
+      digest: ${{ steps.verified.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The app reports the build date and the image is labelled with it, so both use this one.
+      - name: Name and date the image
+        id: source
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "image=$image"
+            echo "candidate=$image:candidate-$GITHUB_RUN_ID"
+            echo "built-at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the registry
+        if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # One platform and no inline attestations keep a plain manifest, which Podman auto-update
+      # compares by digest. There is no layer cache: package.json comes first in the
+      # Containerfile and changes with every release, so little could be reused.
+      - name: Build
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64
+          pull: true
+          provenance: false
+          sbom: false
+          push: ${{ inputs.push }}
+          load: ${{ !inputs.push }}
+          tags: ${{ steps.source.outputs.candidate }}
+          build-args: |
+            TURBO_COMMIT_SHA=${{ github.event.pull_request.head.sha || github.sha }}
+            TURBO_BUILD_DATE=${{ steps.source.outputs.built-at }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.pull_request.head.sha || github.sha }}
+            org.opencontainers.image.created=${{ steps.source.outputs.built-at }}
+            org.opencontainers.image.version=${{ inputs.version }}
+
+      - name: Smoke test the local image
+        if: ${{ !inputs.push }}
+        env:
+          CANDIDATE: ${{ steps.source.outputs.candidate }}
+        run: node scripts/smoke-container.mjs --engine docker --image "$CANDIDATE" --pull never
+
+      - name: Smoke test the pushed image
+        if: inputs.push
+        id: verified
+        env:
+          IMAGE: ${{ steps.source.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          node scripts/smoke-container.mjs --engine docker --image "$IMAGE@$DIGEST"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
