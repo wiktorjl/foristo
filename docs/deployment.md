@@ -146,13 +146,13 @@ The supplied Quadlet unit already sets `Environment=TURBO_BASE_PATH=/turbo/`; ed
 
 The supplied unit runs `ghcr.io/wiktorjl/foristo:latest`, published to the GitHub Container Registry (GHCR) by [the release workflow](#continuous-integration) after the checks pass on `main`. Every merge moves that tag; to decide yourself when to update, [pin a release](#pin-a-release). The image is for Linux AMD64.
 
-The package is private, so the VPS needs a login. Create a [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages&description=Foristo%20VPS) with only the `read:packages` scope, and enter your GitHub username and that token at the login prompts. GHCR [does not accept fine-grained tokens](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). A classic token can read every package your account can, so use it only here. If you give it an expiry date, replace it before then: updates stop when it expires. Storing the login under `~/.config` keeps it across reboots; the unit explicitly uses that auth file for both startup pulls and automatic updates.
+The image is public, so no registry login is needed. The unit names `~/.config/containers/auth.json` as its credentials file for startup pulls and automatic updates, and Podman can refuse to pull when a file named this way is missing. The commands below create an empty one unless you already have it.
 
-If you make the package public, no login is needed. A package keeps its own visibility: making the repository public does not change it. A public package cannot be made private again.
+If you publish your own build as a private package, log in with `podman login --authfile ~/.config/containers/auth.json ghcr.io`, using your GitHub username and a [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages) with only the `read:packages` scope. Updates stop when that token expires.
 
 ```bash
 mkdir -p ~/.config/containers
-podman login --authfile ~/.config/containers/auth.json ghcr.io
+[ -e ~/.config/containers/auth.json ] || echo '{}' > ~/.config/containers/auth.json
 podman pull --authfile ~/.config/containers/auth.json ghcr.io/wiktorjl/foristo:latest
 mkdir -p ~/.config/containers/systemd
 cp deploy/turbo.container ~/.config/containers/systemd/
@@ -162,13 +162,13 @@ loginctl enable-linger "$USER"
 curl http://127.0.0.1:3000/healthz
 ```
 
-For rootful Podman, run the login/pull commands with `sudo` and `--authfile /root/.config/containers/auth.json` (create its parent directory first), copy the unit to `/etc/containers/systemd/`, and manage it with `sudo systemctl` without `--user`. The unit's `%h` resolves to the service user's home (`/root` for the system service). The supplied unit binds to localhost, enables proxy trust, and serves the app under `/turbo/`; change or remove its `TURBO_BASE_PATH` line for another prefix or a dedicated hostname. To run a locally built image instead, build it with `podman build -f Containerfile -t localhost/turbo:latest .`, set `Image=localhost/turbo:latest` in the unit, and remove `AutoUpdate=registry` and the `io.containers.autoupdate.authfile` label.
+For rootful Podman, create `/root/.config/containers/auth.json` the same way, run the pull command with `sudo` and `--authfile /root/.config/containers/auth.json`, copy the unit to `/etc/containers/systemd/`, and manage it with `sudo systemctl` without `--user`. The unit's `%h` resolves to the service user's home (`/root` for the system service). The supplied unit binds to localhost, enables proxy trust, and serves the app under `/turbo/`; change or remove its `TURBO_BASE_PATH` line for another prefix or a dedicated hostname. To run a locally built image instead, build it with `podman build -f Containerfile -t localhost/turbo:latest .`, set `Image=localhost/turbo:latest` in the unit, and remove `AutoUpdate=registry` and the `io.containers.autoupdate.authfile` label.
 
 ### Move an existing VPS from the GitLab registry
 
 Releases from 1.1.52 on are published only to GHCR. A VPS that still names `registry.gitlab.com/wiktorjl/turbo-maps` keeps running, but gets no more updates.
 
-Wait for the first successful release on GitHub, then run the GHCR login and pull commands above on the VPS. Compare the version in **About Foristo** with that release: do not move to an older one, which cannot open a database that a newer version has upgraded. Back up the [data volume](#backup) before switching images. Keep the existing `turbo-data` volume and any local port, prefix, proxy, or storage settings.
+Wait for the first successful release on GitHub, then run the `podman pull` command above on the VPS. Compare the version in **About Foristo** with that release: do not move to an older one, which cannot open a database that a newer version has upgraded. Back up the [data volume](#backup) before switching images. Keep the existing `turbo-data` volume and any local port, prefix, proxy, or storage settings.
 
 Back up the installed unit outside the Quadlet directory before editing it:
 
@@ -242,7 +242,7 @@ systemctl --user restart turbo.service
 podman auto-update --dry-run
 ```
 
-Foristo should no longer appear in the dry run. Keep the registry login and `[Service]` auth environment setting if you still want manual pulls or startup pulls when the image is absent. The timer is shared by all auto-updated Podman containers. Only if no other containers need it, disable it and remove the ten-minute override created above:
+Foristo should no longer appear in the dry run. Keep the auth file and the `[Service]` auth environment setting if you still want manual pulls or startup pulls when the image is absent. The timer is shared by all auto-updated Podman containers. Only if no other containers need it, disable it and remove the ten-minute override created above:
 
 ```bash
 systemctl --user disable --now podman-auto-update.timer
@@ -261,7 +261,7 @@ systemctl --user daemon-reload
 
 Remove any Foristo-specific Quadlet or service drop-ins you added, and use the timer cleanup above if Foristo was its only consumer. This leaves the `turbo-data` volume intact. To remove a Compose deployment instead, run `podman compose down` from its project directory, without `--volumes`. Do not delete `turbo-data` unless you intend to erase the database and uploads and have a verified backup.
 
-After uninstalling, remove the saved registry login if no other applications use it:
+If you logged in to the registry for Foristo, remove the saved login after uninstalling, unless other applications use it:
 
 ```bash
 podman logout --authfile ~/.config/containers/auth.json ghcr.io

@@ -1,95 +1,157 @@
-# <img src="public/icons/favicon.png" alt="" width="32" height="32"> Foristo
+# Foristo
 
-A fast, self-hosted mind mapping app for capturing ideas and turning them into plans. Built for desktop and mobile.
+Foristo is a self-hosted mind mapping app. Every idea on the map is also a Markdown note, so you can work on the same project as a map or as a folder of notes. It runs as a desktop app on Windows, macOS and Linux, or as a small web server that you open in a browser on a computer or phone.
 
-See [recent features and fixes](CHANGELOG.md). In the app, **Settings and account → About Foristo** shows the changelog, commit SHA, image build date, and deployment information.
+![A product launch map with colored branches and an idea's checklist open beside it](docs/screenshots/dark-product-launch.png)
+
+- [Install the desktop app](#desktop-app)
+- [Run it with Docker or Podman](#docker-or-podman)
+- [Run it from source](#from-source)
+- [First steps](#first-steps)
+- [Documentation](#documentation)
+- [Development](#development)
 
 ## Features
 
-- **Capture at the speed of thought.** Add children with `Tab` or siblings with `Enter`.
-- **Shape your ideas.** Drag branches, switch to notes, pick one of seven layouts, format several ideas at once, and add boundaries, summaries and labeled cross-links.
-- **Reuse what you have.** Start from a template, copy branches between projects, or paste an outline or Markdown as branches.
-- **Keep the context.** Write Markdown notes and checklists, preview them on resizable cards, and attach images or files. Voice notes transcribe through your configured provider.
-- **Write in Markdown.** Every idea is also a Markdown note. Open **Notes** to write in them with the map's branches as folders; changes show in every view. Live preview renders each line as soon as you leave it, as in Obsidian, with source-only and reading-only modes. Math, Mermaid diagrams, footnotes and colored code work out of the box, and notes written in Obsidian keep their callouts, properties, `[[links]]`, tags and highlights. Notes save automatically.
-- **Switch projects in one place.** Click the project name or press `B` to find, open, create or import a project, manage the open one, and jump to its last edited and starred ideas. The map and notes keep the full window.
-- **Stay oriented.** Search every project with `⌘K` / `Ctrl+K`, star priorities, collapse branches, or focus on one subtree.
-- **Tell the story.** Build ordered presentation tours with titles and speaker notes.
-- **Pick your atmosphere.** Choose from 23 themes, including Sepia, Nord, Rainforest, Foristo Light/Dark, and Synthwave.
-- **Keep your work.** Automatic saving, undo/redo, saved version restoration, import from Xmind, Markdown, FreeMind, Freeplane, MindManager and OPML, and export to PNG, SVG, PDF, OPML or Markdown, backed by SQLite on your server.
+- Keyboard-driven editing, several automatic layouts, cross-links between branches, themes
+- Markdown notes with live preview, checklists, math, Mermaid diagrams and `[[links]]`
+- Image and file attachments
+- Search across all projects
+- Tasks with a status, person and due date
+- Undo, and version history you can restore from
+- Import from Xmind, FreeMind, Freeplane, MindManager, OPML and Markdown
+- Export to PNG, SVG, PDF, OPML and Markdown
+- Optional AI chat, note generation and voice transcription, using a provider you configure
 
-## Screenshots
+Data is stored in SQLite and a folder of uploaded files, on your computer or server. Nothing is sent to an AI provider unless you set one up.
 
-**Sepia — plan an essay collection.** Connect memories, themes, chapters, and writing sessions.
+## Install
 
-![Essay collection in Sepia, with starred priorities and notes visible on the central card](docs/screenshots/sepia-writing.png)
+### Desktop app
 
-**Foristo Dark — coordinate a product launch.** Color-coded workstreams, a labeled cross-link, and a Markdown checklist beside the map.
+Download the file for your system from the [latest release](https://github.com/wiktorjl/foristo/releases/latest):
 
-![Product launch in Foristo Dark, with colored branches, a cross-link, and an open checklist](docs/screenshots/dark-product-launch.png)
-
-**Nord — grow a community project.** Bring people, planting, site preparation, and budget into one view.
-
-![Community garden in Nord, with four planning branches, starred ideas, and a minimap](docs/screenshots/nord-community-garden.png)
-
-**Project switcher — everything about projects in one menu.** Find or create a project, manage the open one, and jump to its last edited and starred ideas.
-
-![Project switcher open over the product launch map, listing projects beside the open project's actions and starred ideas](docs/screenshots/project-switcher.png)
-
-**Notes — every idea as a Markdown note.** The folders mirror the map's branches, with Live preview, Source and Reading modes.
-
-![A chapter note in Sepia with a quote, lists, a checklist and a table rendered in Live preview, beside folders that mirror the map](docs/screenshots/notes-live-preview.png)
-
-**On your phone.** Touch controls for the map, and the project switcher as a sheet with large actions.
-
-<img src="docs/screenshots/mobile.png" width="560" alt="Two phone screens: the product launch map with its touch toolbar, and the project sheet with action tiles above the project list">
-
-Run `npm run screenshots` to regenerate these images from the current build.
-
-## Desktop app
-
-Foristo also runs as a desktop app for Windows, macOS and Linux, in its own window and without Docker or a browser. Download the file for your computer from the [latest release](https://github.com/wiktorjl/foristo/releases/latest):
-
-| Your computer | File |
+| System | File |
 | --- | --- |
 | Windows (x64) | `Foristo-<version>-win-x64.exe` |
-| Mac with Apple Silicon (M1 or later) | `Foristo-<version>-mac-arm64.dmg` |
-| Debian and Ubuntu (x64) | `Foristo-<version>-linux-amd64.deb` |
-| Other Linux distributions (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
+| macOS 13 or later, Apple Silicon | `Foristo-<version>-mac-arm64.dmg` |
+| Debian, Ubuntu (x64) | `Foristo-<version>-linux-amd64.deb` |
+| Other Linux (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
 
-The apps are not signed yet, so macOS and Windows warn you the first time. See the [desktop app guide](docs/desktop-app.md) for [installing on each system and checking the download](docs/desktop-app.md#install), where your data is kept, backups, moving an existing container installation into the app, and building the installers yourself.
+The builds are not code-signed, so Windows and macOS will warn you the first time:
 
-## Run locally with Docker or Podman
+- **Windows:** in the SmartScreen dialog, choose **More info → Run anyway**.
+- **macOS:** drag Foristo to **Applications** and try to open it once. Then go to **System Settings → Privacy & Security** and choose **Open Anyway**.
 
-Install and start Docker Desktop or Podman, then run this from the extracted desktop bundle or repository:
+On Debian and Ubuntu:
 
 ```bash
+sudo apt install ./Foristo-<version>-linux-amd64.deb
+```
+
+On other distributions:
+
+```bash
+chmod +x Foristo-<version>-linux-x86_64.AppImage
+./Foristo-<version>-linux-x86_64.AppImage
+```
+
+There are no downloads for Intel Macs or ARM Linux. Use a container there, or [build the app](docs/desktop-app.md#build-the-app).
+
+The app does not update itself. To update, install the new version over the old one. The [desktop app guide](docs/desktop-app.md) covers checksums, where your data is, and backups.
+
+### Docker or Podman
+
+On x64, run the published image:
+
+```bash
+docker run -d --name turbo -p 127.0.0.1:3000:3000 -v turbo-data:/data ghcr.io/wiktorjl/foristo:latest
+```
+
+On ARM, including Apple Silicon, build the image from the source instead:
+
+```bash
+git clone https://github.com/wiktorjl/foristo.git
+cd foristo
 docker compose -p turbo-desktop up -d --build
 ```
 
-For Podman with a Compose provider, use `podman compose -p turbo-desktop up -d --build`.
+With Podman, replace `docker` with `podman`. Then open <http://localhost:3000>. Only your own computer can connect. Your data is in the `turbo-data` volume.
 
-Open **http://localhost:3000** and create an account. The app is accessible only from your computer by default; maps, uploads, and settings persist in the `turbo-data` volume. No host Node.js installation or private registry login is needed. The first build downloads dependencies; subsequent local use can run without an internet connection, except for configured remote AI services.
+See [running in a container](docs/desktop.md) for Podman without Compose, updates and backups. To make Foristo available to other people or devices, see [deployment](docs/deployment.md), which covers HTTPS, configuration and systemd.
 
-Each release is also published as a container image, `ghcr.io/wiktorjl/foristo` (Linux x64), tagged `v<version>` and `latest`. To run it on a server, see [deployment](docs/deployment.md).
+### From source
 
-See the [desktop installation guide](docs/desktop.md) for Windows/macOS/Linux setup, Podman without Compose, updates, backups, and distributing a desktop bundle.
-
-## Run with Node.js
-
-Requires **Node.js 24+**.
+You need Node.js 24 or later.
 
 ```bash
+git clone https://github.com/wiktorjl/foristo.git
+cd foristo
 npm install
 npm run build
 npm start
 ```
 
-Open **http://localhost:3000**. Choose **Create account**; on a new server the first account is the administrator. `npm start` accepts connections from your whole network, so create that account before others can reach it. To try Foristo with sample projects, start it with `TURBO_SEED_DEMO=1` and sign in as `demo` / `demo`. That password is public, so don't do this on a server you keep real projects on.
+Open <http://localhost:3000>. Unlike the container command above, `npm start` accepts connections from your whole network, so create your account, which becomes the administrator, before others can reach it. Set `PORT` to use another port.
 
-Forgot a password? See [resetting a password](docs/deployment.md#reset-a-password).
+To look around with sample projects, start it with the demo account turned on and sign in as `demo` / `demo`:
 
-Foristo works in current versions of Chrome, Edge, Firefox and Safari. The oldest it is built for are Chrome and Edge 111, Firefox 121 and Safari 16.4.
+```bash
+TURBO_SEED_DEMO=1 npm start                  # Linux, macOS
+$env:TURBO_SEED_DEMO=1; npm start            # Windows PowerShell
+```
 
-To install on Android, open your HTTPS deployment in Chrome, then choose **⋮ → Add to home screen → Install** (some Chrome versions show **Install app** directly). Foristo launches in its own window from the home screen. Projects you have opened on the device also open [without a connection](docs/guide.md#working-without-a-connection); everything else needs your Foristo server. See [Android installation](docs/deployment.md#install-on-android) for hosting requirements.
+Don't turn on the demo account on a server that others can reach.
 
-For self-hosting, see [deployment, configuration, and backups](docs/deployment.md). For shortcuts, voice setup, imports, and APIs, see the [user and developer guide](docs/guide.md). See [benchmarks](benchmarks/README.md) for large-map measurements. To work on the code, start with the [architecture overview](docs/architecture.md). To build it under another name and logo, see [branding](docs/branding.md).
+## First steps
+
+Choose **Create account**. Accounts exist only on your installation, and the first one is the administrator. Then create a project and select an idea on the map:
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Add a child idea |
+| `Enter` | Add a sibling |
+| `Ctrl+K` / `⌘K` | Search |
+| `Ctrl+\` / `⌘\` | Switch between the map and notes |
+| `B` | Switch projects |
+| `?` | Show all shortcuts |
+
+![A note in live preview, beside folders that mirror the map](docs/screenshots/notes-live-preview.png)
+
+If you forget your password, use **File → Reset Password…** in the desktop app, or [reset it from the command line](docs/deployment.md#reset-a-password).
+
+### On a phone
+
+Open your server's address in the phone's browser. Over HTTPS, you can also install Foristo from Chrome on Android with **⋮ → Add to home screen**, and projects you opened recently stay available [without a connection](docs/guide.md#working-without-a-connection).
+
+### Browser support
+
+Chrome and Edge 111, Firefox 121, Safari 16.4, or later.
+
+## Documentation
+
+- [User and developer guide](docs/guide.md): editing, notes, import and export, AI setup, HTTP APIs
+- [Desktop app](docs/desktop-app.md)
+- [Running in a container on your computer](docs/desktop.md)
+- [Deployment](docs/deployment.md): servers, configuration, backups
+- [Architecture](docs/architecture.md)
+- [Branding](docs/branding.md): building it under another name and logo
+- [Changelog](CHANGELOG.md)
+
+Settings, volumes and some file names contain `turbo`, the project's earlier name.
+
+## Development
+
+After `npm install`:
+
+```bash
+npm run build && npm start    # build the frontend and start the server
+npm run lint
+npm run typecheck
+npm test                      # server and unit tests
+npm run test:ui               # browser tests, need Chrome
+```
+
+If Chrome isn't installed, set `TURBO_BROWSER_EXECUTABLE` to the path of a Chromium binary. To run the desktop app from the checkout, use `npm ci --prefix desktop` once, then `npm run start:desktop-app`.
+
+Report bugs and ask questions in the [issue tracker](https://github.com/wiktorjl/foristo/issues). Pull requests go to `main` and must increase the patch version; [AGENTS.md](AGENTS.md) has the rules for versions and changelog entries.
