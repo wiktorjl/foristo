@@ -53,7 +53,6 @@ Foristo also runs as a desktop app for Windows, macOS and Linux, in its own wind
 | --- | --- |
 | Windows (x64) | `Foristo-<version>-win-x64.exe` |
 | Mac with Apple Silicon (M1 or later) | `Foristo-<version>-mac-arm64.dmg` |
-| Mac with an Intel processor | `Foristo-<version>-mac-x64.dmg` |
 | Debian and Ubuntu (x64) | `Foristo-<version>-linux-amd64.deb` |
 | Other Linux distributions (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
 

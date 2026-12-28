@@ -54,12 +54,33 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
     : { executablePath: createRequire(join(desktop, 'package.json'))('electron'), args: [...electronArgs, desktop] };
   // Without chromiumSandbox, Playwright turns the sandbox off on Linux.
   const sandboxed = !electronArgs.includes('--no-sandbox');
-  const launch = () => electron.launch({ ...command, env, chromiumSandbox: sandboxed });
+  // What the app prints, shown only when a check fails.
+  let printed = '';
+  let running = null;
+  const launch = async () => {
+    const launched = await electron.launch({ ...command, env, chromiumSandbox: sandboxed });
+    running = launched.process();
+    for (const stream of [running.stdout, running.stderr]) stream?.on('data', (data) => { printed = `${printed}${data}`.slice(-8000); });
+    return launched;
+  };
+  // An app that cannot quit, for example behind a message nobody answers, would
+  // otherwise keep this test waiting and hide the failure before it.
+  const quit = async (launched) => {
+    const child = launched.process();
+    let timer;
+    const stuck = new Promise((resolve) => { timer = setTimeout(resolve, 30_000, true); });
+    const failed = await Promise.race([launched.close().then(() => false), stuck]);
+    clearTimeout(timer);
+    if (!failed) return;
+    child.kill('SIGKILL');
+    throw new Error('The app did not quit within 30 seconds.');
+  };
   const signedIn = (window) => window.getByRole('button', { name: 'Settings and account', exact: true }).waitFor({ timeout: 30_000 });
 
   try {
     const first = await launch();
     let mapId;
+    let failure = null;
     try {
       const window = await first.firstWindow();
       await window.waitForLoadState('domcontentloaded');
@@ -228,9 +249,11 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
         return globalThis.crashPrompts.length === 1 && !webContents.isCrashed() && !webContents.isLoading()
           && webContents.executeJavaScript(`Boolean(document.querySelector('[aria-label="Settings and account"]'))`);
       }), 'A crashed window did not reload.', 30_000);
-    } finally {
-      await first.close();
+    } catch (error) {
+      failure = error;
     }
+    await quit(first).catch((error) => { failure ??= error; });
+    if (failure) throw failure;
     // Quitting closes the server, which checkpoints and closes the database.
     assert.equal(existsSync(join(userData, 'data', 'turbo.db')), true, 'The database is in the app data folder');
     assert.equal(existsSync(join(userData, 'data', 'turbo.db-wal')), false, 'The database was closed cleanly');
@@ -252,9 +275,17 @@ export async function smokeDesktopApp({ executable = null, electronArgs = [] } =
         assert.equal(after.version, await relaunched.evaluate(({ app }) => app.getVersion()), 'The About dialog reports the app version');
         assert.equal(after.deployments, 1, 'Restarting the same build records one deployment');
       }
-    } finally {
-      await relaunched.close();
+    } catch (error) {
+      failure = error;
     }
+    await quit(relaunched).catch((error) => { failure ??= error; });
+    if (failure) throw failure;
+  } catch (error) {
+    if (running?.exitCode === null) running.kill('SIGKILL');
+    const log = join(userData, 'logs', 'server.log');
+    if (printed) console.error(`The app printed:\n${printed}`);
+    if (existsSync(log)) console.error(`The server logged:\n${readFileSync(log, 'utf8').slice(-8000)}`);
+    throw error;
   } finally {
     // Windows can hold a closed app's files for a moment.
     rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

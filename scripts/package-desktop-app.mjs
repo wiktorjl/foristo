@@ -154,6 +154,20 @@ function copyInputs(appDirectory) {
   }
 }
 
+// macOS can keep a new disk image busy for a moment, for example to scan it. The image
+// tool then fails to eject it and discards the image, so build again.
+export async function retryWhileBusy(build, { attempts = 3, wait = 10_000 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await build();
+    } catch (error) {
+      if (attempt >= attempts || !/Resource busy/.test(error.message)) throw error;
+      console.warn(`macOS was still using the disk image. Building again (attempt ${attempt + 1} of ${attempts}).`);
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+}
+
 export async function packageDesktopApp({ prerelease = null, unpackedOnly = false, outputDirectory = join(repository, 'release', 'app'),
   platform = process.platform, arch = process.arch } = {}) {
   if (!Object.values(PLATFORMS).includes(platform)) throw new Error(`Unsupported platform ${platform}.`);
@@ -197,12 +211,12 @@ export async function packageDesktopApp({ prerelease = null, unpackedOnly = fals
     writeBuildInfo({ directory: appDirectory });
 
     const target = builder.Platform.fromString(platform);
-    const artifacts = await builder.build({
+    const artifacts = await retryWhileBusy(() => builder.build({
       projectDir: appDirectory,
       publish: 'never',
       targets: target.createTarget(unpackedOnly ? 'dir' : null, builder.Arch[arch]),
       config: builderConfig({ outputDirectory, electronVersion, signing })
-    });
+    }));
     return { version, outputDirectory, artifacts };
   } finally {
     rmSync(stage, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

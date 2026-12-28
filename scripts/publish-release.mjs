@@ -19,7 +19,6 @@ export function downloads(version) {
   return [
     { label: 'Windows (x64)', name: `${app}-win-x64.exe` },
     { label: 'macOS, Apple Silicon', name: `${app}-mac-arm64.dmg` },
-    { label: 'macOS, Intel', name: `${app}-mac-x64.dmg` },
     { label: 'Debian and Ubuntu (x64)', name: `${app}-linux-amd64.deb` },
     { label: 'Other Linux (x64)', name: `${app}-linux-x86_64.AppImage` },
     { label: 'Source bundle to build the container', name: `${brand.slug}-desktop-${version}.tar.gz` }

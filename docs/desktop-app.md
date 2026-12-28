@@ -14,11 +14,10 @@ Download the file for your computer from the [latest release](https://github.com
 | --- | --- |
 | Windows (x64) | `Foristo-<version>-win-x64.exe` |
 | Mac with Apple Silicon (M1 or later) | `Foristo-<version>-mac-arm64.dmg` |
-| Mac with an Intel processor | `Foristo-<version>-mac-x64.dmg` |
 | Debian, Ubuntu and distributions based on them (x64) | `Foristo-<version>-linux-amd64.deb` |
 | Other Linux distributions (x64) | `Foristo-<version>-linux-x86_64.AppImage` |
 
-To see which processor a Mac has, open **Apple menu → About This Mac**. For Linux on ARM, [build the app](#build-the-app) yourself.
+To see which processor a Mac has, open **Apple menu → About This Mac**. There are no downloads for Intel Macs or Linux on ARM; [build the app](#build-the-app) yourself there.
 
 The downloads are not signed with an Apple or Microsoft certificate yet, so macOS and Windows warn you the first time. The steps below show how to continue. Check the download first.
 
