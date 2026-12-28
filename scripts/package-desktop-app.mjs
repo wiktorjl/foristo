@@ -25,10 +25,10 @@ export const APP_ID = 'app.turbo.desktop';
 const PACKAGE_NAME = 'turbo';
 
 // What the packaged app runs: the Containerfile's runtime stage (the server,
-// shared code, the frontend build and the changelog) plus the Electron shell.
+// shared code, the frontend build, the changelog and the license) plus the Electron shell.
 // Never a working directory, which can hold a database, uploads or keys.
 export const APP_INPUTS = [
-  'server', 'shared', 'branding/brand.json', 'dist', 'CHANGELOG.md',
+  'server', 'shared', 'branding/brand.json', 'dist', 'CHANGELOG.md', 'LICENSE',
   'desktop/main.cjs', 'desktop/server.cjs', 'desktop/icons/png/512x512.png'
 ];
 
@@ -44,6 +44,7 @@ export function appManifest(root, version) {
     version,
     description: root.description,
     homepage: root.homepage,
+    license: root.license,
     author: { name: brand.name },
     // Linux docks match the window to the installed .desktop entry by this.
     desktopName: `${PACKAGE_NAME}.desktop`,

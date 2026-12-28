@@ -155,3 +155,7 @@ npm run test:ui               # browser tests, need Chrome
 If Chrome isn't installed, set `TURBO_BROWSER_EXECUTABLE` to the path of a Chromium binary. To run the desktop app from the checkout, use `npm ci --prefix desktop` once, then `npm run start:desktop-app`.
 
 Report bugs and ask questions in the [issue tracker](https://github.com/wiktorjl/foristo/issues). Pull requests go to `main` and must increase the patch version; [AGENTS.md](AGENTS.md) has the rules for versions and changelog entries.
+
+## License
+
+[MIT](LICENSE)

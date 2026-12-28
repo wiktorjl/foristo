@@ -13,7 +13,7 @@ const repository = fileURLToPath(new URL('../', import.meta.url));
 const inputs = [
   'Containerfile', 'compose.yaml', '.dockerignore', '.env.example',
   'package.json', 'package-lock.json', 'vite.config.mjs', 'index.html', 'eslint.config.mjs', 'tsconfig.contracts.json',
-  'README.md', 'CHANGELOG.md', 'AGENTS.md', 'branding', 'docs', 'public', 'src', 'server', 'shared', 'scripts'
+  'README.md', 'LICENSE', 'CHANGELOG.md', 'AGENTS.md', 'branding', 'docs', 'public', 'src', 'server', 'shared', 'scripts'
 ];
 
 // An unmerged build (a merge request pipeline) already carries the version its

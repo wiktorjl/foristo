@@ -4,6 +4,12 @@ Recent features and fixes, newest first. Each image includes the changelog from 
 
 Each section is headed by the version that first included it and its UTC release date. Every merge increments the version, so a version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
 
+## 1.1.55 - 2026-12-28
+
+### Changed
+
+- Foristo is now open source under the [MIT license](https://github.com/wiktorjl/foristo/blob/main/LICENSE): you may use, change and share it, also commercially, as long as you keep the copyright notice.
+
 ## 1.1.53 - 2026-12-28
 
 ### Changed

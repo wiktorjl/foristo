@@ -1,6 +1,7 @@
 {
   "name": "turbo-desktop-app",
   "private": true,
+  "license": "MIT",
   "description": "Electron shell and packaging tools for the desktop app. The app's version comes from the root package.json.",
   "main": "main.cjs",
   "scripts": {
