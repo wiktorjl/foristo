@@ -3,33 +3,32 @@
 ## Versioning
 
 The app version shown in the About dialog comes from `package.json` and is embedded
-in image metadata at build time. Every merge into the default branch must increment
-the patch number (the third number) in the same change, so users can tell that a
-build contains newly merged work. Update both root `version` fields in
-`package-lock.json` with it; they must always match `package.json`.
+in image metadata at build time. It is the version of the last release. Leave it
+alone in ordinary changes: only a release raises it, and merging a change that
+raises it publishes that release.
 
-The new patch must be exactly one higher than the target branch's version at
-merge time, not when the branch started. Two branches making the same bump merge
-without a Git conflict, so the `release-check` job in `.github/workflows/checks.yml`
-(`scripts/check-release.mjs`) compares against the target branch and fails a
-reused or skipped version. If the default branch moved after you bumped, bump
-again (and rename your changelog section). Versions use plain
-`MAJOR.MINOR.PATCH`; only unmerged desktop bundles get a `-pre.g<sha>`
-prerelease label, applied by CI, never in `package.json`.
+Only the user decides when to release, and when to increment the major (first) or
+minor (second) number. When the user asks for a release, run
+`node scripts/prepare-release.mjs` on a new branch from the current default branch and
+open a pull request with nothing else in it. It raises the patch number (the third
+number) by one, or sets the exact version the user chose if you pass one, in
+`package.json` and both root `version` fields of `package-lock.json`, and dates the
+changelog. The **Prepare a release** workflow does the same. If the default branch
+moved before the release was merged, prepare it again.
 
-Only the user decides when to increment the major (first) or minor (second)
-number. Never change those on your own; if the user asks for a major or minor
-release, set the exact version they choose and keep the lockfile in sync.
+Versions use plain `MAJOR.MINOR.PATCH`. Builds that are not a release get a
+`-pre.g<sha>` prerelease label of the next patch, applied by CI, never in
+`package.json`. The `release-check` job in `.github/workflows/checks.yml`
+(`scripts/check-release.mjs`) enforces these rules and the changelog's.
 
 ## Changelog
 
 For every user-visible feature or fix, update `CHANGELOG.md` in the same change.
-Add a concise bullet under a section for the version this change sets, headed
-`## <version> - YYYY-MM-DD` with today's UTC date, newest first, using
-`### Added`, `### Changed`, or `### Fixed`. A change with no user-visible effect
-still bumps the version but adds no section; readers take a missing version to
-mean nothing they can see changed. Never add entries to an older version's
-section, which describes a build that already shipped. Describe the behavior and its
+Add a concise bullet under `## Unreleased`, using `### Added`, `### Changed`, or
+`### Fixed`. If the file has no such section, add it above the newest version. A change
+with no user-visible effect adds nothing. Never edit the section of a released version,
+which describes a build that already shipped; if the version you branched from was
+released meanwhile, move your entry back under `## Unreleased`. Describe the behavior and its
 benefit to users; combine related implementation details into one entry. Do not
 add entries for test-only changes, internal refactors, or documentation edits
 unless they change how users install or operate the app. Preserve older entries.
@@ -38,11 +37,12 @@ so only describe features and fixes present in the checkout.
 
 ## Releases
 
-Every push to `main` publishes the version in `package.json`: a GitHub Release
-tagged `v<version>` with the desktop installers and source bundle, and the
-container image. Its notes are the version's changelog section, so write entries
-for the people who read them there. Pull requests build the same files without
-publishing. `docs/deployment.md` describes the workflows.
+Merging a change that raises the version in `package.json` publishes it: a GitHub
+Release tagged `v<version>` with the desktop installers and source bundle, and the
+container image. Its notes are the version's changelog section, so write entries for
+the people who read them there. Other merges only run the tests. Pull requests build
+the same files without publishing, except that the Mac app is built only when the
+desktop app or its packaging changes. `docs/deployment.md` describes the workflows.
 
 `scripts/publish-release.mjs` lists the files a release must contain; change it
 together with the packaging. Pin every action to a full commit SHA with its

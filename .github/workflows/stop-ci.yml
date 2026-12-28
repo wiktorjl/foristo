@@ -1,0 +1,23 @@
+# Stops the checks of a pull request that was merged or closed. They would otherwise keep
+# running, or keep waiting for a machine that a release needs.
+name: Stop CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions: {}
+
+# Joining the group of the pull request's checks (ci.yml) cancels them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  stop:
+    name: Stop the checks
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: echo 'The checks of this pull request are no longer needed.'

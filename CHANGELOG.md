@@ -2,7 +2,7 @@
 
 Recent features and fixes, newest first. Each image includes the changelog from its source checkout.
 
-Each section is headed by the version that first included it and its UTC release date. Every merge increments the version, so a version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
+Each section is headed by the version that first included it and its UTC release date. Changes under **Unreleased** are finished but not in a release yet. A version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
 
 ## 1.1.55 - 2026-12-28
 

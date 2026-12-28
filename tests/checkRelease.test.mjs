@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkRelease } from '../scripts/check-release.mjs';
+import { prepareRelease } from '../scripts/prepare-release.mjs';
 
 const intro = '# Changelog\n\nNewest first.\n\n';
 const shipped = `${intro}## 1.4.2 - 2026-11-20\n\n### Fixed\n\n- An older fix.\n`;
@@ -19,20 +20,24 @@ function release(version, { changelog = shipped, lockVersion = version } = {}) {
 }
 
 const base = release('1.4.2');
-const section = (version) => `${intro}## ${version} - 2026-11-25\n\n### Fixed\n\n- A new fix.\n\n${shipped.slice(intro.length)}`;
+const older = shipped.slice(intro.length);
+const entry = '### Fixed\n\n- A new fix.\n';
+const waiting = `${intro}## Unreleased\n\n${entry}\n${older}`;
+const section = (version) => `${intro}## ${version} - 2026-11-25\n\n${entry}\n${older}`;
+const errors = (head, against = base) => checkRelease({ head, base: against }).errors.join('\n');
 
-test('a merge must raise the patch by exactly one within the same release line', () => {
-  assert.deepEqual(checkRelease({ head: release('1.4.3'), base }).errors, []);
-  assert.match(checkRelease({ head: release('1.4.2'), base }).errors.join('\n'), /must be higher than 1\.4\.2/);
-  assert.match(checkRelease({ head: release('1.4.1'), base }).errors.join('\n'), /must be higher/);
-  assert.match(checkRelease({ head: release('1.4.4'), base }).errors.join('\n'), /expected 1\.4\.3/);
+test('an ordinary change keeps the version, and a release raises the patch by exactly one', () => {
+  assert.equal(errors(release('1.4.2')), '');
+  assert.equal(errors(release('1.4.3')), '');
+  assert.match(errors(release('1.4.1')), /must not be lower than 1\.4\.2/);
+  assert.match(errors(release('1.4.4')), /expected 1\.4\.3/);
 });
 
 test('a user-chosen major or minor release may reset the patch but never go backwards', () => {
-  assert.deepEqual(checkRelease({ head: release('1.5.0'), base }).errors, []);
-  assert.deepEqual(checkRelease({ head: release('2.0.0'), base }).errors, []);
-  assert.match(checkRelease({ head: release('1.3.9'), base }).errors.join('\n'), /must be higher/);
-  assert.match(checkRelease({ head: release('1.5.0-beta.1'), base }).errors.join('\n'), /MAJOR\.MINOR\.PATCH/);
+  assert.equal(errors(release('1.5.0')), '');
+  assert.equal(errors(release('2.0.0')), '');
+  assert.match(errors(release('1.3.9')), /must not be lower/);
+  assert.match(errors(release('1.5.0-beta.1')), /MAJOR\.MINOR\.PATCH/);
 });
 
 test('the lockfile root versions must match package.json', () => {
@@ -45,18 +50,40 @@ test('the first push of a repository checks only the checkout itself', () => {
   assert.match(checkRelease({ head: release('1.4.2-beta.1') }).errors.join('\n'), /MAJOR\.MINOR\.PATCH/);
 });
 
-test('changelog edits go under a section for the version being released', () => {
-  assert.deepEqual(checkRelease({ head: release('1.4.3', { changelog: section('1.4.3') }), base }).errors, []);
-  assert.match(checkRelease({ head: release('1.4.3', { changelog: section('1.4.2') }), base }).errors.join('\n'), /newest CHANGELOG\.md section is 1\.4\.2/);
-  const dated = `${intro}## 2026-11-25\n\n- A fix.\n\n${shipped.slice(intro.length)}`;
-  assert.match(checkRelease({ head: release('1.4.3', { changelog: dated }), base }).errors.join('\n'), /must be headed/);
-  // Bumped again after the default branch moved, but the section was not renamed.
-  const moved = release('1.4.3', { changelog: section('1.4.3') });
-  const rebased = section('1.4.3').replace('- A new fix.', '- A new fix.\n- This branch\'s fix.');
-  assert.match(checkRelease({ head: release('1.4.4', { changelog: rebased }), base: moved }).errors.join('\n'), /newest CHANGELOG\.md section is 1\.4\.3/);
-  // Renaming it to the version already released on the target branch is caught too.
-  const reused = `${intro}## 1.4.3 - 2026-11-26\n\n- This branch's fix.\n\n${section('1.4.3').slice(intro.length)}`;
-  assert.match(checkRelease({ head: release('1.4.3', { changelog: reused }), base: moved }).errors.join('\n'), /already has a 1\.4\.3 section/);
+test('an ordinary change adds changelog entries only under Unreleased', () => {
+  assert.equal(errors(release('1.4.2', { changelog: waiting })), '');
+  assert.equal(errors(release('1.4.2', { changelog: shipped.replace('Newest first.', 'The newest is first.') })), '');
+  assert.match(errors(release('1.4.2', { changelog: section('1.4.3') })), /must stay as they are/);
+  // Git merges an entry written before a release into the section that release renamed.
+  const released = release('1.4.3', { changelog: section('1.4.3') });
+  const late = section('1.4.3').replace('- A new fix.', '- A new fix.\n- A late fix.');
+  assert.match(errors(release('1.4.3', { changelog: late }), released), /must stay as they are/);
+  const buried = `${section('1.4.3')}\n## Unreleased\n\n- A fix.\n`;
+  assert.match(errors(release('1.4.3', { changelog: buried }), released), /above all versions/);
+});
+
+test('a release turns the Unreleased section into its own', () => {
+  const pending = release('1.4.2', { changelog: waiting });
+  assert.equal(errors(release('1.4.3', { changelog: section('1.4.3') }), pending), '');
+  assert.match(errors(release('1.4.3', { changelog: waiting }), pending), /rename "## Unreleased"/);
+  assert.match(errors(release('1.4.3'), pending), /must be headed "## 1\.4\.3 - /);
+  assert.match(errors(release('1.4.3', { changelog: section('1.4.4') }), pending), /must be headed/);
+  assert.match(errors(release('1.4.3', { changelog: section('1.4.3').replace('An older fix', 'Another fix') }), pending), /must stay as they are/);
+});
+
+test('preparing a release raises the version everywhere and dates the changelog', () => {
+  const options = { date: new Date('2026-11-25T23:59:00Z') };
+  const prepared = prepareRelease(release('1.4.2', { changelog: waiting }), options);
+  assert.equal(prepared.version, '1.4.3');
+  assert.equal(prepared.changelog, section('1.4.3'));
+  assert.equal(JSON.parse(prepared.packageJson).version, '1.4.3');
+  const lock = JSON.parse(prepared.packageLock);
+  assert.deepEqual([lock.version, lock.packages[''].version], ['1.4.3', '1.4.3']);
+  assert.equal(prepareRelease(release('1.4.2'), options).changelog, shipped, 'no entries, no section');
+  assert.equal(prepareRelease(release('1.4.2'), { ...options, version: '2.0.0' }).version, '2.0.0');
+  for (const version of ['1.4.2', '1.4.1', '1.4.9', 'v1.4.3', '']) {
+    assert.throws(() => prepareRelease(release('1.4.2'), { ...options, version }), undefined, version);
+  }
 });
 
 test('version publication distinguishes an absent manifest from a failed registry read', { skip: process.platform === 'win32' }, (t) => {
@@ -143,7 +170,10 @@ if (command === 'inspect') {
 test('the checkout itself satisfies the release rules', () => {
   const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
   const head = { packageJson: read('package.json'), packageLock: read('package-lock.json'), changelog: read('CHANGELOG.md') };
-  // Compared with itself, only the "not raised" rule can fail.
-  const { errors } = checkRelease({ head, base: { packageJson: head.packageJson, changelog: head.changelog } });
-  assert.deepEqual(errors.filter((error) => !/must be higher/.test(error)), []);
+  assert.deepEqual(checkRelease({ head, base: head }).errors, []);
+  // A release can be made from it, and keeps the format of the files npm writes.
+  const { packageJson, packageLock, version } = prepareRelease(head);
+  const current = JSON.parse(head.packageJson).version;
+  assert.equal(packageJson, head.packageJson.replace(`"version": "${current}"`, `"version": "${version}"`));
+  assert.equal(packageLock.length - head.packageLock.length, 2 * (version.length - current.length));
 });

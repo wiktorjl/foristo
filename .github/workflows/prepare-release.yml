@@ -1,0 +1,60 @@
+# The button that starts a release: raises the version, dates the changelog and pushes
+# both to a branch. Merging that branch's pull request publishes it (release.yml).
+name: Prepare a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.2.0. Leave empty for the next patch.
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare the pull request
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # push the branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The person opens the pull request, from the link in the summary: GitHub starts no
+      # checks for one that a workflow opens.
+      - name: Raise the version and push it to a branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          node scripts/prepare-release.mjs ${VERSION:+"$VERSION"}
+          version="$(node -p "require('./package.json').version")"
+          branch="release-$version"
+          git switch --create "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --message "Release $version" package.json package-lock.json CHANGELOG.md
+          if ! git -c credential.helper='!gh auth git-credential' push origin "$branch"; then
+            echo "::error::Could not push $branch. If it exists from an earlier attempt, delete it and run this again."
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...$branch?expand=1"
+          {
+            echo "## Release $version is ready to review"
+            echo
+            echo "1. [Open the pull request]($url)."
+            echo "2. Merge it once its checks pass. That publishes $version."
+          } >> "$GITHUB_STEP_SUMMARY"

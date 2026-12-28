@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { nextPatch } from '../scripts/check-release.mjs';
 import { packageDesktop } from '../scripts/package-desktop.mjs';
 import { brand } from '../shared/branding.mjs';
 
@@ -67,19 +68,20 @@ test('desktop packaging rejects source symlinks without publishing a partial rel
   assert.equal(existsSync(options.outputDirectory), false);
 });
 
-test('an unmerged desktop bundle is labelled as a prerelease of the version its merge will release', (t) => {
+test('an unmerged desktop bundle is labelled as a prerelease of the next version', (t) => {
   const options = fixture(t);
   const source = (file) => JSON.parse(readFileSync(join(options.sourceDirectory, file)));
   const { version } = source('package.json');
+  const next = `${nextPatch(version)}-pre.gabc1234`;
   const { archive } = packageDesktop({ ...options, prerelease: 'pre.gabc1234' });
-  assert.equal(basename(archive), `${brand.slug}-desktop-${version}-pre.gabc1234.tar.gz`);
+  assert.equal(basename(archive), `${brand.slug}-desktop-${next}.tar.gz`);
   const extracted = join(options.temporary, 'extracted');
   mkdirSync(extracted);
   execFileSync('tar', ['-xzf', archive, '-C', extracted]);
-  const bundle = join(extracted, `${brand.slug}-desktop-${version}-pre.gabc1234`);
+  const bundle = join(extracted, `${brand.slug}-desktop-${next}`);
   const manifest = JSON.parse(readFileSync(join(bundle, 'package.json')));
   const lock = JSON.parse(readFileSync(join(bundle, 'package-lock.json')));
-  assert.equal(manifest.version, `${version}-pre.gabc1234`);
+  assert.equal(manifest.version, next);
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[''].version, manifest.version);
   assert.deepEqual(lock.packages['node_modules/express'], source('package-lock.json').packages['node_modules/express']);

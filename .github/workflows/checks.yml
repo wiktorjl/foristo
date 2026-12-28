@@ -3,6 +3,11 @@ name: Checks
 
 on:
   workflow_call:
+    inputs:
+      release:
+        description: Whether this checks a release, whose builds get no prerelease label.
+        type: boolean
+        default: false
     outputs:
       version:
         description: The version in package.json, once release-check has accepted it.
@@ -78,10 +83,10 @@ jobs:
           export TURBO_BROWSER_EXECUTABLE
           node --test --test-shard="$SHARD/2" tests/*.browser.mjs
 
-  # Every merge must release a new version (see AGENTS.md). Two branches that make the
-  # same bump merge without a Git conflict, so compare with the target branch before
-  # merging and with the previous default-branch head after it. A duplicate version
-  # fails here and is never published.
+  # Versions and released changelog sections change only in a release (see AGENTS.md).
+  # Git can merge two branches into a state that breaks this without a conflict, so
+  # compare with the target branch before merging and with the previous
+  # default-branch head after it.
   release-check:
     name: Release check
     runs-on: ubuntu-26.04
@@ -103,15 +108,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          RELEASE: ${{ inputs.release }}
           BEFORE: ${{ github.event.before }}
           TARGET: ${{ github.base_ref || github.event.repository.default_branch }}
           # A pull request checks out a temporary merge commit; its own head is the one people can find.
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          prerelease="pre.g${HEAD_SHA:0:8}"
+          prerelease=''
+          if [ "$RELEASE" != true ]; then prerelease="pre.g${HEAD_SHA:0:8}"; fi
           case "$EVENT" in
             push)
-              prerelease=''
               base="$BEFORE"
               # The first push of the branch has no earlier head, and so no earlier release.
               case "$base" in ''|0000000000000000000000000000000000000000) base='' ;; esac
@@ -149,8 +155,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      # Only a default-branch build is the release its version names; an unmerged
-      # bundle is labelled as a prerelease of it (1.2.3-pre.g<sha> sorts before 1.2.3).
+      # Only release.yml builds the release its version names. Any other bundle is labelled
+      # as a prerelease of the next one (1.2.4-pre.g<sha>, built on 1.2.3).
       - name: Package the source bundle
         env:
           PRERELEASE: ${{ needs.release-check.outputs.prerelease }}

@@ -141,7 +141,7 @@ If a certificate is set but cannot be used, the build fails instead of producing
 
 ### Release builds
 
-The [release workflow](deployment.md#continuous-integration) builds every file in the table under [Install](#install) on its own operating system, installs it and runs the [app test](#develop-and-test) on it. Pull requests do the same with prerelease builds and never publish them.
+The [release workflow](deployment.md#continuous-integration) builds every file in the table under [Install](#install) on its own operating system, installs it and runs the [app test](#develop-and-test) on it. Pull requests do the same with prerelease builds and never publish them. They build the Mac app only if they change the desktop app or its packaging.
 
 Releases are unsigned until you add these secrets to the GitHub repository, under **Settings → Secrets and variables → Actions**. Encode a certificate file as one line, for example with `base64 -w0 certificate.p12` on Linux or `base64 -i certificate.p12` on macOS.
 

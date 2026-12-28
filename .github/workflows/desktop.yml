@@ -9,6 +9,10 @@ on:
         description: Label of an unmerged build, such as pre.g1a2b3c4d. Empty for a release.
         type: string
         default: ""
+      macos:
+        description: Whether to build the Mac app too.
+        type: boolean
+        default: true
     # All optional: without them the apps are unsigned (docs/desktop-app.md).
     # Only release.yml passes them, so pull requests never see a certificate.
     secrets:
@@ -35,30 +39,20 @@ defaults:
 
 jobs:
   package:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.platform == 'mac' && 'macOS Apple Silicon' || matrix.platform == 'win' && 'Windows x64' || 'Linux x64' }}
+    runs-on: ${{ matrix.platform == 'mac' && 'macos-15' || matrix.platform == 'win' && 'windows-2025' || 'ubuntu-26.04' }}
     timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Linux x64
-            artifact: desktop-linux-x64
-            runner: ubuntu-26.04
-            platform: linux
-            arch: x64
-          - name: Windows x64
-            artifact: desktop-windows-x64
-            runner: windows-2025
-            platform: win
-            arch: x64
-          - name: macOS Apple Silicon
-            artifact: desktop-macos-arm64
-            runner: macos-15
-            platform: mac
-            arch: arm64
+        platform: [linux, win, mac]
+        # Leaving a platform out works only for plain values, not for `include` entries.
+        exclude:
+          - platform: ${{ inputs.macos && 'none' || 'mac' }}
+    env:
+      ARCH: ${{ matrix.platform == 'mac' && 'arm64' || 'x64' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,7 +71,6 @@ jobs:
         id: package
         env:
           PLATFORM: ${{ matrix.platform }}
-          ARCH: ${{ matrix.arch }}
           PRERELEASE: ${{ inputs.prerelease }}
           # A pull request's github.sha is a temporary merge commit.
           TURBO_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -92,13 +85,8 @@ jobs:
           WIN_CSC_LINK: ${{ matrix.platform == 'win' && secrets.WINDOWS_CSC_LINK || '' }}
           WIN_CSC_KEY_PASSWORD: ${{ matrix.platform == 'win' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
         run: |
-          set -- --platform "$PLATFORM" --arch "$ARCH"
-          version="$(node -p "require('./package.json').version")"
-          if [ -n "$PRERELEASE" ]; then
-            set -- "$@" --prerelease "$PRERELEASE"
-            version="$version-$PRERELEASE"
-          fi
-          npm run package:desktop-app -- "$@"
+          npm run package:desktop-app -- --platform "$PLATFORM" --arch "$ARCH" ${PRERELEASE:+--prerelease "$PRERELEASE"}
+          version="$(node -p "require('./scripts/package-desktop.mjs').bundleVersion(require('./package.json').version, process.env.PRERELEASE || null)")"
           name="$(node -p "require('./branding/brand.json').name")"
           {
             echo "app=$name"
@@ -166,7 +154,6 @@ jobs:
         timeout-minutes: 10
         env:
           APP: ${{ steps.package.outputs.app }}
-          ARCH: ${{ matrix.arch }}
           FILE: ${{ steps.package.outputs.file }}
           NOTARIZED: ${{ secrets.MACOS_CSC_LINK != '' && secrets.APPLE_ID != '' }}
         run: |
@@ -184,7 +171,7 @@ jobs:
       # release.yml publishes every file in here, so upload the installers alone.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.artifact }}
+          name: desktop-${{ matrix.platform }}
           path: |
             release/app/*.AppImage
             release/app/*.deb

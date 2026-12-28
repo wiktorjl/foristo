@@ -1,15 +1,20 @@
-# Tests a pull request and builds everything a release would contain, without publishing.
+# Tests a pull request and builds what a release would contain, without publishing. After
+# a merge it tests main once more, because two changes that pass alone can fail together.
 name: CI
 
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
 
+# A new commit replaces the checks of the one before it in the same pull request, and
+# stop-ci.yml ends them when it is closed. Merges to main do not cancel each other.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -25,8 +30,38 @@ jobs:
       contents: read
     uses: ./.github/workflows/firefox.yml
 
+  # Macs are scarce: jobs can wait for one until GitHub gives up. So a pull request builds
+  # the Mac app only if it changes the app's shell or packaging. A release always builds
+  # it, and so does running this workflow by hand on a branch.
+  changes:
+    name: Find what to build
+    if: github.event_name != 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      macos: ${{ steps.changes.outputs.macos }}
+    steps:
+      # A pull request checks out its merge with main, whose first parent is main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          macos=true
+          if [ "$EVENT" = pull_request ]; then
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            grep -Eq '^(desktop/|branding/|scripts/(package-desktop|smoke-desktop-app)|\.github/workflows/(ci|desktop)\.yml$)' <<< "$files" || macos=false
+          fi
+          echo "macos=$macos" | tee -a "$GITHUB_OUTPUT"
+
   image:
     name: Container image
+    if: github.event_name != 'push'
     needs: checks
     permissions:
       contents: read
@@ -37,19 +72,21 @@ jobs:
 
   desktop:
     name: Desktop app
-    needs: checks
+    if: github.event_name != 'push'
+    needs: [checks, changes]
     permissions:
       contents: read
     uses: ./.github/workflows/desktop.yml
     with:
       prerelease: ${{ needs.checks.outputs.prerelease }}
+      macos: ${{ needs.changes.outputs.macos == 'true' }}
 
   # The one check to require in the branch protection rules. It always runs, because
   # GitHub treats a required check that was skipped as passed.
   ci:
     name: CI passed
     if: always()
-    needs: [checks, firefox, image, desktop]
+    needs: [checks, firefox, changes, image, desktop]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -57,6 +94,12 @@ jobs:
       - name: Require every job to have succeeded
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          EVENT: ${{ github.event_name }}
         run: |
           echo "Results: $RESULTS"
-          for result in $RESULTS; do test "$result" = success; done
+          for result in $RESULTS; do
+            # Nothing is built after a merge. A job skipped because an earlier one failed
+            # does not hide that failure, which is in the list as well.
+            if [ "$EVENT" = push ] && [ "$result" = skipped ]; then continue; fi
+            test "$result" = success
+          done

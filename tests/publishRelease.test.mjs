@@ -154,6 +154,15 @@ test('a release is drafted with checksums and becomes public only when published
   assert.match(after.releases[1].body, /## Container image/);
 });
 
+test('a release that finishes after a newer one does not become the latest', posix, (context) => {
+  const newer = { ...older, id: 2, tag: 'v99.0.0' };
+  const repo = repository(context, { releases: [newer, older] });
+  assert.equal(repo.run('draft').status, 0);
+  const result = repo.run('publish');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(repo.state().releases[2].make_latest, 'false');
+});
+
 test('re-running replaces a leftover draft and never touches a published release', posix, (context) => {
   const repo = repository(context);
   assert.equal(repo.run('draft').status, 0);
