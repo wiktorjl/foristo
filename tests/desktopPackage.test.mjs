@@ -17,7 +17,7 @@ function fixture(t) {
   const sourceDirectory = join(temporary, 'source');
   mkdirSync(sourceDirectory);
   for (const input of ['Containerfile', 'compose.yaml', '.dockerignore', '.env.example', 'package.json',
-    'package-lock.json', 'vite.config.mjs', 'index.html', 'eslint.config.mjs', 'tsconfig.contracts.json', 'README.md', 'CHANGELOG.md', 'AGENTS.md', 'branding', 'docs', 'public', 'src', 'server', 'shared', 'scripts']) {
+    'package-lock.json', 'vite.config.mjs', 'index.html', 'eslint.config.mjs', 'tsconfig.contracts.json', 'README.md', 'LICENSE', 'CHANGELOG.md', 'AGENTS.md', 'branding', 'docs', 'public', 'src', 'server', 'shared', 'scripts']) {
     cpSync(join(repository, input), join(sourceDirectory, input), { recursive: true });
   }
   return { temporary, sourceDirectory, outputDirectory: join(temporary, 'release') };
@@ -49,7 +49,7 @@ test('desktop archive round-trips build inputs and binary icons without local da
       assert.ok(existsSync(join(bundle, input)), `Missing container build input: ${input}`);
     }
   }
-  for (const file of ['package-lock.json', 'public/icons/icon-512.png', 'branding/brand.json', 'docs/desktop.md', 'src/App.jsx', 'shared/ai.mjs']) {
+  for (const file of ['LICENSE', 'package-lock.json', 'public/icons/icon-512.png', 'branding/brand.json', 'docs/desktop.md', 'src/App.jsx', 'shared/ai.mjs']) {
     assert.deepEqual(readFileSync(join(bundle, file)), readFileSync(join(options.sourceDirectory, file)), file);
   }
   for (const file of ['.env', 'private.db', 'turbo.db.ai-key', 'uploads', 'dist', 'node_modules', '.git',

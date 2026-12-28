@@ -29,7 +29,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY shared ./shared
 COPY branding/brand.json ./branding/brand.json
-COPY CHANGELOG.md ./
+COPY CHANGELOG.md LICENSE ./
 COPY scripts/write-build-info.mjs ./scripts/write-build-info.mjs
 COPY scripts/backup-database.mjs scripts/compact-history.mjs scripts/reset-password.mjs ./scripts/
 COPY --from=build /app/dist ./dist
