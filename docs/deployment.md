@@ -179,7 +179,7 @@ For rootful Podman, create `/root/.config/containers/auth.json` the same way, ru
 
 ### Move an existing VPS from the GitLab registry
 
-Releases from 1.1.52 on are published only to GHCR. A VPS that still names `registry.gitlab.com/wiktorjl/turbo-maps` keeps running, but gets no more updates.
+Releases from 1.1.52 on are published only to GHCR. A VPS whose unit still names an image on `registry.gitlab.com` keeps running, but gets no more updates.
 
 Wait for the first successful release on GitHub, then run the `podman pull` command above on the VPS. Compare the version in **About Foristo** with that release: do not move to an older one, which cannot open a database that a newer version has upgraded. Back up the [data volume](#backup) before switching images. Keep the existing `turbo-data` volume and any local port, prefix, proxy, or storage settings.
 

@@ -19,7 +19,7 @@ Object.assign(process.env, {
 
 const examples = [
   {
-    slug: 'sepia-writing', theme: 'Sepia', title: 'The Sunday Table · essay collection', root: 'The Sunday Table',
+    slug: 'essay-collection', theme: 'Sepia', title: 'The Sunday Table · essay collection', root: 'The Sunday Table',
     description: 'An essay collection about food, family, and the places we call home.\n\n**Working question:** What do we carry with us when we leave?',
     branches: [
       { label: 'People & places', icon: 'idea', color: 'amber', children: [
@@ -43,7 +43,7 @@ const examples = [
         ['Read it out loud', 'Circle anything that sounds polished but does not sound like me.'],
       ] },
     ],
-    // The chapter's full note, written after the map is captured with its short one.
+    // The chapter's full note, replacing its short one.
     note: { label: 'I · Before the guests', description: 'The kitchen at 6 am: the radio already on, the blue enamel pot ticking as it warms.\n\n> “Nobody measured anything. You watched until your hands knew.”\n\n## Scenes to keep\n- The bread rising under a tea towel\n- Grandma counting chairs out loud\n- The doorbell, too early, every time\n\n## Still to do\n- [x] Record Mum’s version of the lentil soup\n- [ ] Check the year they moved into the house\n- [ ] Read the opening out loud\n\n| Draft | Words | Status |\n| --- | --- | --- |\n| First pass | 1,180 | Done |\n| Second pass | 960 | Editing |\n' },
   },
   {
@@ -73,32 +73,6 @@ const examples = [
     ],
     crossLink: ['Build the essentials', 'Tell the story', 'powers the demo'],
     detail: 'Launch-day checklist',
-  },
-  {
-    slug: 'nord-community-garden', theme: 'Nord', title: 'Oak Street · community garden', root: 'Oak Street garden',
-    description: 'A shared growing space for the neighbourhood.\n\n**Opening day:** April 10\n**First season:** 12 raised beds',
-    branches: [
-      { label: 'People & partnerships', icon: 'idea', color: 'sky', children: [
-        ['Neighbourhood listening', 'Knock on the closest doors first. Ask what would make the space useful.'],
-        ['Saturday volunteer crew', 'Two-hour shifts. Pair first-timers with an experienced grower.', { is_starred: true }],
-        ['School growing club', 'Reserve two beds for the after-school group.'],
-      ] },
-      { label: 'Make the space work', icon: 'task', color: 'emerald', children: [
-        ['Soil test & site survey', 'Wait for lab results before deciding where food crops will go.', { is_starred: true }],
-        ['12 accessible raised beds', 'Wide paths, reachable edges, and a place to sit nearby.'],
-        ['Rainwater & tool storage', 'Check tap access. Ask the library about a tool-sharing partnership.'],
-      ] },
-      { label: 'First growing season', icon: 'goal', color: 'amber', children: [
-        ['Peas, greens & radishes', 'Start with forgiving crops that give new growers an early win.'],
-        ['Shared herb patch', 'Rosemary, thyme, mint in pots, and plenty of parsley.'],
-        ['Pollinator border', 'Choose native plants with staggered flowering times.'],
-      ] },
-      { label: 'Keep it sustainable', icon: 'question', color: 'violet', children: [
-        ['$2,400 starter budget', 'Beds $1,200 · soil $700 · tools $300 · seeds $200.'],
-        ['Watering rota', 'A simple weekly schedule with a backup for hot weekends.'],
-        ['Monthly garden potluck', 'Share surplus, swap recipes, and plan next month together.'],
-      ] },
-    ],
   },
 ];
 
@@ -167,43 +141,6 @@ try {
     await page.getByRole('group', { name: 'Color themes', exact: true }).getByRole('button', { name: theme, exact: true }).click();
     await page.getByRole('button', { name: 'Done', exact: true }).click();
   };
-  for (const example of examples) {
-    await openExample(example, example.theme);
-    if (example.detail) {
-      await page.locator(`[data-node-id="${example.nodes.get(example.detail)}"]`).getByRole('button', { name: 'Open node detail view', exact: true }).click();
-    } else {
-      await page.locator(`[data-node-id="${example.map.root_node_id}"] .node-label-text`).click();
-    }
-    await page.getByRole('button', { name: 'Fit map to overview', exact: true }).click();
-    // Leave space above the floating minimap.
-    await page.mouse.move(800, 170);
-    await page.mouse.down();
-    await page.mouse.move(800, 110, { steps: 8 });
-    await page.mouse.up();
-    await page.mouse.move(1590, 990);
-    // Let theme/drawer transitions and the node action halo finish naturally.
-    await page.waitForTimeout(2800);
-    assert.equal(await page.locator('[data-node-id]').count(), example.nodes.size);
-    if (example.crossLink) await page.getByRole('button', { name: `Edit cross-link label: ${example.crossLink[2]}`, exact: true }).waitFor();
-    const obscured = await page.evaluate(() => {
-      const overlays = [...document.querySelectorAll('.minimap-card, .detail-drawer, .canvas-bottom-hud, .top-hud-bar')]
-        .map((element) => element.getBoundingClientRect());
-      const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-      const nodes = [...document.querySelectorAll('[data-node-id]')];
-      return nodes.filter((node) => {
-        const bounds = node.getBoundingClientRect();
-        return bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight
-          || overlays.some((overlay) => intersects(bounds, overlay));
-      }).map((node) => node.querySelector('.node-label-text').textContent);
-    });
-    assert.deepEqual(obscured, [], `${example.slug}: all ideas should be visible and clear of controls`);
-    const screenshot = await page.screenshot({ animations: 'disabled' });
-    const filename = join(output, `${example.slug}.png`);
-    await sharp(screenshot).png({ compressionLevel: 9, palette: true, colours: 256 }).toFile(filename);
-    console.log(`Captured ${filename}`);
-    if (example.detail) await page.getByRole('button', { name: 'Close detail view', exact: true }).click();
-  }
-  // Key features beyond the map itself.
   const capture = async (target, name) => {
     await page.mouse.move(1590, 990);
     await page.waitForTimeout(1200);
@@ -212,23 +149,48 @@ try {
     console.log(`Captured ${filename}`);
   };
 
-  // The project switcher: every project, and the open one's actions and key ideas.
+  // The map, with an idea's details open beside it.
   const launch = byTitle('dark-product-launch');
-  await openExample(launch, `${brand.name} Dark`);
-  await page.locator(`[data-node-id="${launch.map.root_node_id}"]`).waitFor();
+  await openExample(launch, launch.theme);
+  await page.locator(`[data-node-id="${launch.nodes.get(launch.detail)}"]`).getByRole('button', { name: 'Open node detail view', exact: true }).click();
   await page.getByRole('button', { name: 'Fit map to overview', exact: true }).click();
-  await page.getByRole('button', { name: 'Projects', exact: true }).click();
-  await page.locator('#project-switcher').getByRole('region', { name: 'Jump to', exact: true }).waitFor();
-  await capture(page, 'project-switcher');
-  await page.keyboard.press('Escape');
+  // Leave space above the floating minimap.
+  await page.mouse.move(800, 170);
+  await page.mouse.down();
+  await page.mouse.move(800, 110, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.move(1590, 990);
+  // Let theme/drawer transitions and the node action halo finish naturally.
+  await page.waitForTimeout(2800);
+  assert.equal(await page.locator('[data-node-id]').count(), launch.nodes.size);
+  await page.getByRole('button', { name: `Edit cross-link label: ${launch.crossLink[2]}`, exact: true }).waitFor();
+  const obscured = await page.evaluate(() => {
+    const overlays = [...document.querySelectorAll('.minimap-card, .detail-drawer, .canvas-bottom-hud, .top-hud-bar')]
+      .map((element) => element.getBoundingClientRect());
+    const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const nodes = [...document.querySelectorAll('[data-node-id]')];
+    return nodes.filter((node) => {
+      const bounds = node.getBoundingClientRect();
+      return bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight
+        || overlays.some((overlay) => intersects(bounds, overlay));
+    }).map((node) => node.querySelector('.node-label-text').textContent);
+  });
+  assert.deepEqual(obscured, [], `${launch.slug}: all ideas should be visible and clear of controls`);
+  await capture(page, launch.slug);
+  await page.getByRole('button', { name: 'Close detail view', exact: true }).click();
 
   // An idea as a Markdown note in Live preview, with the map's branches as folders.
-  const essay = byTitle('sepia-writing');
+  const essay = byTitle('essay-collection');
   await request('put', `/api/maps/${essay.map.id}/nodes/${essay.nodes.get(essay.note.label)}`, { description: essay.note.description }, token);
-  await openExample(essay, 'Sepia');
+  await openExample(essay, essay.theme);
   await page.getByRole('button', { name: 'Notes view', exact: true }).click();
   const notesList = page.getByRole('navigation', { name: 'Folders and notes' });
-  for (const { label } of essay.branches.slice(0, 3)) await notesList.getByRole('button', { name: `Expand ${label}`, exact: true }).click();
+  // The folder of the last edited idea is open already.
+  await notesList.getByRole('button', { name: essay.branches[0].label, exact: true }).waitFor();
+  for (const { label } of essay.branches) {
+    const expand = notesList.getByRole('button', { name: `Expand ${label}`, exact: true });
+    if (await expand.count()) await expand.click();
+  }
   await notesList.getByRole('button', { name: essay.note.label, exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.note-title-input')?.value === 'I · Before the guests');
   // Notes with text open in Reading.
@@ -237,40 +199,6 @@ try {
   await page.locator('.note-title-input').focus();
   await page.locator('.note-title-input').blur();
   await capture(page, 'notes-live-preview');
-  await page.getByRole('button', { name: 'Mind map view', exact: true }).click();
-  await openExample(launch, `${brand.name} Dark`);
-
-  // Phones: the map with its touch toolbar, and the project sheet.
-  const phone = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  await phone.addInitScript((token) => localStorage.setItem('turbo_auth_token', token), token);
-  const mobile = await phone.newPage();
-  mobile.on('pageerror', (error) => errors.push(error.message));
-  await mobile.goto('/');
-  await mobile.locator('[data-node-id]').first().waitFor({ state: 'attached' });
-  // A new device opens the first project; switch to the launch from the project sheet.
-  await mobile.getByRole('button', { name: 'Projects', exact: true }).tap();
-  await mobile.locator('#project-switcher').getByRole('button', { name: `Open project ${launch.title}`, exact: true }).tap();
-  await mobile.locator(`[data-node-id="${launch.map.root_node_id}"]`).waitFor({ state: 'attached' });
-  await mobile.locator('#project-switcher').waitFor({ state: 'detached' });
-  await mobile.evaluate(() => document.fonts.ready);
-  await mobile.getByRole('button', { name: 'Fit map to overview', exact: true }).tap();
-  await mobile.waitForTimeout(1200);
-  const phoneShots = [await mobile.screenshot({ animations: 'disabled' })];
-  await mobile.getByRole('button', { name: 'Projects', exact: true }).tap();
-  await mobile.locator('#project-switcher').waitFor();
-  await mobile.waitForTimeout(600);
-  phoneShots.push(await mobile.screenshot({ animations: 'disabled' }));
-  await phone.close();
-  // Two rounded phone screens side by side on a transparent background.
-  const [width, height, radius, gap] = [780, 1688, 56, 64];
-  const corners = Buffer.from(`<svg width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}" ry="${radius}"/></svg>`);
-  const screens = await Promise.all(phoneShots.map((shot) => sharp(shot).resize(width, height)
-    .composite([{ input: corners, blend: 'dest-in' }]).png().toBuffer()));
-  const phones = join(output, 'mobile.png');
-  await sharp({ create: { width: width * 2 + gap, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite(screens.map((input, index) => ({ input, left: index * (width + gap), top: 0 })))
-    .png({ compressionLevel: 9, palette: true, colours: 256 }).toFile(phones);
-  console.log(`Captured ${phones}`);
 
   assert.deepEqual(errors, [], 'The showcase should render without browser errors');
   await context.close();

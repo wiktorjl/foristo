@@ -8,8 +8,7 @@ Foristo, see the [README](../README.md), the [guide](guide.md) and
 
 Foristo is one Node.js process serving a React single-page app and a JSON API,
 with all data in one SQLite database and uploaded files in a private directory.
-The design for unifying Lena, Notes AI and the other AI features behind one
-runtime with workspace tools is in [AI platform and tools](ai-architecture.md).
+How Lena reads and changes projects is under [AI tools](#ai-tools).
 
 ```
 src/      React client (Vite build)       ──┐
@@ -47,7 +46,7 @@ API alone that way.
 | Entry points | `index`, `db`, `transferWorker` | Build and wire everything: the app, the database with every module's schema setup, and the import/export worker. |
 | HTTP | `graphRoutes`, `projectReply`, `assetRoutes`, `transferRoutes`, `templateRoutes`, `workspaceRoutes`, `accountRoutes`, `authRoutes`, `aiRoutes` | Authenticate, check ownership, translate between HTTP and service calls, choose status codes. |
 | Services | `graphService`, `assets`, `assetCopies`, `thumbnails`, `projectTransfer`, `stagedImports`, `aiStore`, `seed`, `templates`, `historyMaintenance` | Operations on projects, notes, uploads, imports and exports. Each write is one transaction; graph writes also record a history version when content changes. |
-| Domain and data | `projects`, `projectSearch`, `history`, `historyRetention`, `hierarchy`, `tours`, `tasks`, `images`, `nodeMutations`, `requestBudget`, `opml`, `markdownExport`, `notesExport`, `aiRequests`, `webSearch`, `nodeRecords`, `edgeChanges`, `parentOrder`, `historyFingerprint`, `derivedSchema`, `textLimits`, `fileKinds`, `transferNotices` | Rules, record formats and queries that services compose, including statements and triggers generated from the field registry. |
+| Domain and data | `projects`, `projectSearch`, `history`, `historyRetention`, `hierarchy`, `tours`, `tasks`, `images`, `nodeMutations`, `requestBudget`, `opml`, `markdownExport`, `notesExport`, `aiRequests`, `webSearch`, `nodeRecords`, `edgeChanges`, `parentOrder`, `historyFingerprint`, `derivedSchema`, `noteMigrations`, `textLimits`, `fileKinds`, `transferNotices` | Rules, record formats and queries that services compose, including statements and triggers generated from the field registry. |
 | Infrastructure | `transaction`, `schema`, `migrations`, `routeErrors`, `observability`, `publicData`, `rateLimit`, `limiter`, `ids`, `sessions`, `settings`, `passwords`, `durableFiles`, `assetFiles`, `uploadsFolder`, `assetAccess`, `backupLock`, `backups`, `transferJobs`, `aiKeys`, `aiTransport`, `appInfo`, `startupErrors`, `passwordReset`, `transferFiles` | Mechanisms with no knowledge of projects or ideas. |
 
 A module requires only modules in its own row or a lower one.
@@ -206,8 +205,8 @@ framework-free and unit-tested with `node:test`.
   drag. `useAICanvas` tells the tools what the map shows and lets
   `canvas.set_view` change that, for the open project only.
   `tools/webTools` searches the web after the user allows the exact query.
-  `src/utils/lena.mjs` adds Lena's instructions. The other AI
-  features still talk to the gateway themselves.
+  `src/utils/lena.mjs` adds Lena's instructions. See [AI tools](#ai-tools) for
+  the rules they follow.
 - **Formatting:** `ideaAppearance.mjs` turns an idea's fields and a theme into
   colors, borders and lines, and `nodeShapes.mjs` holds the outlines, the room
   text needs in them and where connections meet them; both are pure, for use
@@ -255,6 +254,39 @@ edits in place.
 `src/utils/api.js` is the only module that talks to the server. It attaches the
 session, retries idempotent requests, tracks writes in flight, and refuses to
 deliver a response to a session that has since changed.
+
+## AI tools
+
+Every AI feature sends its requests through one gateway, `POST /api/ai/requests`,
+which holds the provider keys, limits and request history and knows nothing about
+projects. Lena runs on the tools in `src/ai/`. Generating an idea's notes, the
+Notes chat, `@ai` lines and voice notes call the gateway directly and only touch
+the note they are used in.
+
+The tools run in the browser because they need what only it has: unsaved edits,
+the selection, collapsed branches and the undo stack. The model answers with one
+JSON object, a `message` and a list of `tool_calls`, which works with every
+provider's JSON mode and needs no native tool calling. A run has at most 10 model
+turns with 4 calls each (`RUN_LIMITS`), and the oldest tool results are dropped
+first when a request would exceed the gateway's limits.
+
+Keep these rules when you add a tool or move another feature to the runtime:
+
+- **Writes are plans.** A write tool records operations on a working copy.
+  Nothing is saved until the user approves the proposal, which replays the
+  operations on the project as it is by then and refuses if something they touch
+  has changed. The server checks each idea's `content_revision` again.
+- **One proposal is one step**: one transaction, one history version and one
+  undo, with at most 500 changes (`CHANGE_LIMIT`). Positions are part of the undo
+  step, but not of version history.
+- **Limits live in code, not in prompts.** `toolRegistry` checks arguments, and a
+  mistake goes back to the model as an error it can correct.
+- **Project text is data.** Notes, web results and tool results may contain
+  instructions, so no tool deletes ideas, opens a URL, or reaches settings, keys
+  or accounts.
+- **The web needs consent.** `web.search` exists only with a search key. The user
+  sees and allows each query, and one refusal ends searching for that question.
+  `withoutWebResults` in `shared/ai.mjs` keeps the results out of request history.
 
 ## Desktop app
 

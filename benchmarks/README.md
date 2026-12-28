@@ -1,4 +1,4 @@
-# Large map interaction budgets (TUR-8)
+# Large map interaction budgets
 
 The repeatable fixtures have 100, 1,000, and 5,000 nodes. Each combines a long hierarchy chain (20, 200, and 256 edges deep), a broad ordered tree, cross-links, and 5% disconnected ideas. Identity, labels, order, and positions are deterministic. Fixtures populate a temporary SQLite database, including an initial content version; measurements then use the production server, real authentication, and normal application handlers. No benchmark hooks ship in the app.
 
