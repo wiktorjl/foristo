@@ -13,7 +13,7 @@ Choose one container engine:
 - **Docker:** install and start [Docker Desktop](https://docs.docker.com/desktop/), which [includes Compose](https://docs.docker.com/compose/install/). On Linux, Docker Engine with the Compose plugin also works. Use Linux containers on Windows.
 - **Podman:** install [Podman](https://podman.io/docs/installation) or Podman Desktop and start the engine. On macOS and Windows, [create and start a Podman machine](https://docs.podman.io/en/stable/markdown/podman-machine-init.1.html) if one is not already running: `podman machine init --now`. On later launches, use `podman machine start`. Linux can run rootless Podman directly.
 
-The first build needs internet access to download the public Node image and npm dependencies. Users do not need Node.js, Git, or access to Foristo's private container registry. The build uses the engine's native Linux architecture, including ARM64 on Apple Silicon; it does not force the AMD64 architecture of the published image.
+The first build needs internet access to download the public Node image and npm dependencies. You do not need Node.js, Git, or a registry login. The build uses the engine's native Linux architecture, including ARM64 on Apple Silicon; it does not force the AMD64 architecture of the published image.
 
 ## Install with Docker Compose
 

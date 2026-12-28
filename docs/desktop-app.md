@@ -8,7 +8,7 @@ To run Foristo in a container instead, see [Run Foristo on your desktop](desktop
 
 ## Install
 
-Download the file for your computer from the [latest release](https://github.com/wiktorjl/foristo/releases/latest). While the repository is private, sign in to GitHub with an account that has access to it first.
+Download the file for your computer from the [latest release](https://github.com/wiktorjl/foristo/releases/latest).
 
 | Your computer | File |
 | --- | --- |
