@@ -4,6 +4,21 @@ Recent features and fixes, newest first. Each image includes the changelog from 
 
 Each section is headed by the version that first included it and its UTC release date. Every merge increments the version, so a version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
 
+## 1.1.52 - 2026-12-28
+
+### Added
+
+- Download Foristo for Windows, macOS and Linux from the [Releases page](https://github.com/wiktorjl/foristo/releases), with checksums and what changed in each version.
+
+### Changed
+
+- The container image is now `ghcr.io/wiktorjl/foristo`. A server that uses the old address no longer gets updates until you change it, as the deployment guide describes.
+
+### Fixed
+
+- The Linux AppImage starts without installing FUSE 2 (`libfuse2`).
+- The `.deb` installs the sound library Foristo needs (`libasound2`), without which it did not start on a minimal system.
+
 ## 1.1.51 - 2026-12-27
 
 ### Added

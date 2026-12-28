@@ -1,0 +1,13 @@
+# The workflows pin actions to commits, so updates have to be proposed. As with every
+# merge, raise the version (see AGENTS.md) before merging one.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

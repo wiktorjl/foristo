@@ -1,0 +1,62 @@
+# Tests a pull request and builds everything a release would contain, without publishing.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+
+  firefox:
+    name: Browser engines
+    permissions:
+      contents: read
+    uses: ./.github/workflows/firefox.yml
+
+  image:
+    name: Container image
+    needs: checks
+    permissions:
+      contents: read
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.checks.outputs.version }}
+      push: false
+
+  desktop:
+    name: Desktop app
+    needs: checks
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop.yml
+    with:
+      prerelease: ${{ needs.checks.outputs.prerelease }}
+
+  # The one check to require in the branch protection rules. It always runs, because
+  # GitHub treats a required check that was skipped as passed.
+  ci:
+    name: CI passed
+    if: always()
+    needs: [checks, firefox, image, desktop]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do test "$result" = success; done

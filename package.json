@@ -1,8 +1,8 @@
 {
   "name": "turbo",
-  "version": "1.1.51",
+  "version": "1.1.52",
   "description": "Foristo — High-Speed Mind Mapping & Idea Capture Web App",
-  "homepage": "https://gitlab.com/wiktorjl/turbo-maps",
+  "homepage": "https://github.com/wiktorjl/foristo",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -20,7 +20,7 @@
     "benchmark:large-map": "npm run build && node scripts/benchmark-large-map.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --project tsconfig.contracts.json",
-    "format:check": "prettier --check .gitlab-ci.yml package.json eslint.config.mjs tsconfig.contracts.json scripts/smoke-container.mjs scripts/benchmark-save-path.mjs",
+    "format:check": "prettier --check \".github/**/*.{yml,yaml}\" package.json eslint.config.mjs tsconfig.contracts.json scripts/smoke-container.mjs scripts/benchmark-save-path.mjs",
     "benchmark:save-path": "npm run build && node scripts/benchmark-save-path.mjs"
   },
   "dependencies": {

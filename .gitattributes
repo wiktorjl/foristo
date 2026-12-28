@@ -1,0 +1,2 @@
+# Windows checkouts keep LF too: packaged apps ship these files as they are.
+* text=auto eol=lf

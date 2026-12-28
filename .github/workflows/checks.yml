@@ -1,0 +1,165 @@
+# The checks every pull request and release must pass. Called by ci.yml and release.yml.
+name: Checks
+
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: The version in package.json, once release-check has accepted it.
+        value: ${{ jobs.release-check.outputs.version }}
+      prerelease:
+        description: The label for builds that are not a release, such as pre.g1a2b3c4d. Empty for a release.
+        value: ${{ jobs.release-check.outputs.prerelease }}
+
+permissions:
+  contents: read
+
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+
+jobs:
+  test:
+    name: Lint, types, format and tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      # Temporary databases commit to disk thousands of times: in memory, a slow disk
+      # cannot stall the tests into timeouts.
+      - name: Keep the tests' temporary files in memory
+        run: sudo mkdir /mnt/tests && sudo mount -t tmpfs -o mode=1777,exec tmpfs /mnt/tests
+      # `npm test` builds first (pretest): the server enables the strict Content-Security-Policy
+      # only when dist/index.html exists.
+      - run: npm test
+        env:
+          TMPDIR: /mnt/tests
+
+  # Every browser test in Chromium, split by file.
+  browser:
+    name: Chromium ${{ matrix.shard }}/2
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      # Temporary databases commit to disk thousands of times: in memory, a slow disk
+      # cannot stall the tests into timeouts.
+      - name: Keep the tests' temporary files in memory
+        run: sudo mkdir /mnt/tests && sudo mount -t tmpfs -o mode=1777,exec tmpfs /mnt/tests
+      - name: Run the browser tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          TMPDIR: /mnt/tests
+        run: |
+          TURBO_BROWSER_EXECUTABLE="$(node -p "require('playwright-core').chromium.executablePath()")"
+          export TURBO_BROWSER_EXECUTABLE
+          node --test --test-shard="$SHARD/2" tests/*.browser.mjs
+
+  # Every merge must release a new version (see AGENTS.md). Two branches that make the
+  # same bump merge without a Git conflict, so compare with the target branch before
+  # merging and with the previous default-branch head after it. A duplicate version
+  # fails here and is never published.
+  release-check:
+    name: Release check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Compare the version with the target branch
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          TARGET: ${{ github.base_ref || github.event.repository.default_branch }}
+          # A pull request checks out a temporary merge commit; its own head is the one people can find.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          prerelease="pre.g${HEAD_SHA:0:8}"
+          case "$EVENT" in
+            push)
+              prerelease=''
+              base="$BEFORE"
+              # The first push of the branch has no earlier head, and so no earlier release.
+              case "$base" in ''|0000000000000000000000000000000000000000) base='' ;; esac
+              # A force push leaves the earlier head out of the fetched history.
+              if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+                git -c credential.helper='!gh auth git-credential' fetch --no-tags --depth=1 origin "$base"
+              fi
+              ;;
+            *)
+              base="refs/remotes/origin/$TARGET"
+              # A manual run on the default branch itself has nothing to compare with.
+              if [ "$GITHUB_REF" = "refs/heads/$TARGET" ]; then base=''; fi
+              ;;
+          esac
+          if [ -n "$base" ]; then
+            node scripts/check-release.mjs --base "$base"
+          else
+            node scripts/check-release.mjs --no-base
+          fi
+          {
+            echo "version=$(node -p "require('./package.json').version")"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  source-bundle:
+    name: Source bundle
+    needs: release-check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # Only a default-branch build is the release its version names; an unmerged
+      # bundle is labelled as a prerelease of it (1.2.3-pre.g<sha> sorts before 1.2.3).
+      - name: Package the source bundle
+        env:
+          PRERELEASE: ${{ needs.release-check.outputs.prerelease }}
+        run: npm run package:desktop -- ${PRERELEASE:+--prerelease "$PRERELEASE"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-bundle
+          path: release/*-desktop-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+          overwrite: true

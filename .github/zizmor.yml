@@ -1,0 +1,4 @@
+rules:
+  # actionlint checks inputs and outputs only for workflows called as ./.github/workflows/...
+  self-repository:
+    disable: true

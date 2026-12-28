@@ -1,0 +1,169 @@
+# Every push to main is the release named in package.json: test it, build it, publish it.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# A newer push replaces the tests and builds of an older one, but never an ongoing
+# publication. Re-running an old run must not cancel a newer one, so only first attempts do.
+jobs:
+  checks:
+    name: Checks
+    concurrency:
+      group: release-checks
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+
+  firefox:
+    name: Browser engines
+    concurrency:
+      group: release-firefox
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/firefox.yml
+
+  image:
+    name: Container image
+    needs: checks
+    concurrency:
+      group: release-image
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.checks.outputs.version }}
+      push: true
+
+  desktop:
+    name: Desktop app
+    needs: checks
+    concurrency:
+      group: release-desktop
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop.yml
+    with:
+      prerelease: ""
+    secrets:
+      MACOS_CSC_LINK: ${{ secrets.MACOS_CSC_LINK }}
+      MACOS_CSC_KEY_PASSWORD: ${{ secrets.MACOS_CSC_KEY_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WINDOWS_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+      WINDOWS_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+
+  # Nothing is public until the last two steps, and each step can be repeated: a draft
+  # is replaced, an image or release that is already out is kept. So re-running this
+  # job finishes a release that stopped half way, whichever half is missing.
+  publish:
+    name: Publish
+    needs: [checks, image, desktop]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write # create the release and its tag
+      packages: write # tag the image
+      id-token: write # sign attestations
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TURBO_VERSION: ${{ needs.checks.outputs.version }}
+      TURBO_COMMIT_SHA: ${{ github.sha }}
+      TURBO_IMAGE: ${{ needs.image.outputs.image }}
+    steps:
+      # Publication is serialized, so checking main's head here keeps an older run from
+      # moving `latest` backward.
+      - name: Check that this is still the newest commit
+        id: head
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)"
+          test -n "$head"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$DEFAULT_BRANCH has moved to $head, whose own run publishes the next release. Nothing published for $TURBO_VERSION."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.head.outputs.current == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.head.outputs.current == 'true'
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Prepare the draft release
+        id: draft
+        if: steps.head.outputs.current == 'true'
+        run: node scripts/publish-release.mjs draft --assets release-assets
+
+      # Attestations need a public repository, or GitHub Enterprise Cloud.
+      - name: Attest the downloads
+        if: steps.draft.outputs.drafted == 'true' && github.event.repository.visibility == 'public'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release-assets/SHA256SUMS
+
+      - name: Attest the container image
+        if: steps.draft.outputs.drafted == 'true' && github.event.repository.visibility == 'public'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ needs.image.outputs.image }}
+          subject-digest: ${{ needs.image.outputs.digest }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.head.outputs.current == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publish the container image
+        id: image
+        if: steps.head.outputs.current == 'true'
+        env:
+          TURBO_VERIFIED_IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+        run: sh scripts/publish-image.sh
+
+      - name: Publish the release
+        if: steps.head.outputs.current == 'true'
+        env:
+          TURBO_IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          TURBO_ATTESTED: ${{ github.event.repository.visibility == 'public' }}
+        run: node scripts/publish-release.mjs publish --assets release-assets
+
+  # The release page has the files now. Artifacts count towards a small storage
+  # allowance in private repositories, and a few releases would fill it.
+  clean-up:
+    name: Delete the build artifacts
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' |
+            while read -r id; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done

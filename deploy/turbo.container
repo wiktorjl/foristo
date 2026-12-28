@@ -5,8 +5,8 @@ After=network-online.target
 
 [Container]
 # Every merge to main moves :latest. To update only when you choose to, name a
-# release here, such as :v1.1.26 (see docs/deployment.md).
-Image=registry.gitlab.com/wiktorjl/turbo-maps:latest
+# release here, such as :v1.1.52 (see docs/deployment.md).
+Image=ghcr.io/wiktorjl/foristo:latest
 AutoUpdate=registry
 Label=io.containers.autoupdate.authfile=%h/.config/containers/auth.json
 ContainerName=turbo

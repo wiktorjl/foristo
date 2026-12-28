@@ -6,25 +6,61 @@ For local Windows, macOS, or Linux installations with Docker or Podman, start wi
 
 ## Continuous integration
 
-The GitLab pipeline in [`.gitlab-ci.yml`](../.gitlab-ci.yml) runs on pushes to the default branch (`main`), merge requests targeting it, and manually started pipelines. It runs `npm ci`, hooks lint, JavaScript contract checks, configuration/script formatting checks, `npm test` (including the production build), and every browser regression test on Node 24 in Chromium. The browser tests listed in `tests/firefox-tests.txt`, whose features depend on the browser engine, also run in Firefox. The browser tests run beside the others, split over two jobs per browser. The browsers and their system dependencies are installed by Playwright. New commits cancel superseded jobs; the test and browser jobs have 15-minute timeouts, and the image build has a 20-minute one.
+GitHub Actions tests every change and publishes every merge. The workflows are in [`.github/workflows/`](../.github/workflows/):
 
-After the checks pass, the two `build-macos-dmg` jobs use [GitLab-hosted macOS runners](https://docs.gitlab.com/ci/runners/hosted_runners/macos/) to build and verify [installers for Apple Silicon and Intel](desktop-app.md#macos). Download the DMG and SHA-256 checksum from the job for your processor. The artifacts have a 30-day expiry. Builds outside the default branch carry a `-pre.g<short-sha>` suffix in the filename and **About Foristo**. The app uses ad hoc signing by default.
+| Workflow | Runs | Does |
+| --- | --- | --- |
+| `ci.yml` | on pull requests to `main`, or started by hand | runs the checks and builds everything a release contains, without publishing |
+| `release.yml` | on every push to `main` | runs the checks, builds, and publishes the version in `package.json` |
 
-On the default branch, rootless BuildKit also builds `Containerfile` for Linux AMD64 and pushes a `candidate-<pipeline-id>` tag. Its manifest digest is passed to a separate job that starts that exact image, verifies its frontend, native image processing, build metadata, and persistent data across container replacement. Only a successful smoke test writes the verified-digest artifact used to promote that image to `latest`, `v<version>`, `sha-<full-commit-sha>`, and the compatible short-SHA tag. The version tag is never moved to a different image: every merge must raise the version, a `release-check` job fails merge requests and default-branch pipelines that reuse or skip one, and promotion stops if `v<version>` already names another digest. Retrying a build alone cannot substitute an unverified digest. Promotion is serialized and skips pipelines whose source commit is no longer the default-branch head. A failed smoke test leaves all release tags unchanged.
+Both use the same building blocks:
 
-The jobs use registry layer caching and GitLab's built-in `CI_REGISTRY_*` credentials. Self-managed runners must [permit rootless BuildKit's user namespaces and mounts](https://docs.gitlab.com/ci/docker/using_buildkit/#rootless-build-fails-with-permission-errors). The image verification runner also needs [Docker-in-Docker with TLS](https://docs.gitlab.com/ci/docker/docker_in_docker/), privileged service support, and the shared `/certs/client` volume. The Docker service remains on the job's private network. Merge requests and manual runs on other refs do not publish candidates or release images.
+- `checks.yml`: lint, JavaScript contract checks, formatting, `npm test`, every browser test in Chromium, the source bundle, and the release check. Builds start only after these pass.
+- `firefox.yml`: the tests listed in `tests/firefox-tests.txt`, whose features depend on the browser engine. They must pass on a pull request, but a release does not wait for them.
+- `image.yml`: the container image for Linux AMD64, started and tested with `scripts/smoke-container.mjs`.
+- `desktop.yml`: the [desktop app](desktop-app.md) for Linux, Windows and macOS, each built and started on its own system.
 
-In the GitLab project's merge settings, require successful pipelines and enable merged-results pipelines where available. Both settings were enabled and verified for this project on 2026-11-10. They are project settings; a fork must configure them separately from the YAML.
+Every merge must raise the version. The release check compares it with the target branch, and fails a version that is reused or skipped. A new commit cancels the tests and builds of the one before it, but never a release that is being published.
 
-Run the local image check with `npm run test:container -- --engine docker` (or `podman`). To verify an already published candidate without rebuilding or removing it:
+A pull request's builds are attached to its run for a few days. They carry a `-pre.g<short-sha>` suffix in the filename and in **About Foristo**.
+
+### What a release contains
+
+Each release is on the [Releases page](https://github.com/wiktorjl/foristo/releases) under the tag `v<version>`, with the installers, the [source bundle](desktop.md#produce-a-distributable-bundle), a `SHA256SUMS` file, and the version's changelog. If a newer merge replaced a run before it could publish, the next release lists its changes too.
+
+The container image is `ghcr.io/wiktorjl/foristo`, tagged `v<version>`, `sha-<commit>`, `sha-<short commit>` and `latest`. The release build is pushed as `candidate-<run>` first and tested from the registry. The digest that passed then gets the release tags, so nothing is rebuilt after the test.
+
+Don't delete `candidate-` versions of the package in bulk: GitHub deletes an image with all its tags, and a released image keeps its candidate tag next to `v<version>` and `latest`. Only an image with nothing but a candidate tag, left by a failed release, is safe to delete.
+
+In a public repository, the files and the image also get [attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations). `gh attestation verify <file> --repo wiktorjl/foristo` checks that a file was built here.
+
+### When a release fails
+
+The files are uploaded to a draft release, then the image gets its tags, and last the draft is made public. Until then nobody sees a half-finished release. Choose **Re-run failed jobs** on the run: it replaces the draft and keeps an image that already has its version tag. A published version is never changed, and a tag that names another commit stops the release.
+
+If `main` has moved on since, the re-run publishes nothing and the newer commit's run makes the next release. You can delete the draft it left behind.
+
+### Repository settings
+
+These are not part of the workflows, so a fork must set them too:
+
+- **Settings → Branches** (or **Rules**): protect `main`, require pull requests, require the check **CI passed**, and require branches to be up to date before merging. The last one makes the release check compare with the current `main`. Private repositories need GitHub Pro or Team for this.
+- **Settings → General → Releases**: enable release immutability, so that nobody can change a published release or its tag.
+- **Settings → Actions → General**: the workflows ask for the permissions they need, so the default can stay **Read repository contents**.
+- After the first release, check under the package's settings that it is linked to this repository, and choose its visibility.
+- To sign the desktop app, add the [signing secrets](desktop-app.md#release-builds).
+
+In a private repository, runs use up the plan's included compute and storage. macOS runners cost about ten times as much per minute as Linux ones. A release deletes its build artifacts once the files are on the release page.
+
+### Check an image yourself
+
+Run the local image check with `npm run test:container -- --engine docker` (or `podman`). To check a published image without rebuilding or removing it:
 
 ```bash
-npm run test:container -- --engine docker --image registry.gitlab.com/wiktorjl/turbo-maps@sha256:IMAGE_DIGEST
+npm run test:container -- --engine docker --image ghcr.io/wiktorjl/foristo@sha256:IMAGE_DIGEST
 ```
 
-The candidate must carry its OCI source revision, version, and creation timestamp. For a remote Docker daemon such as the CI service, add `--host docker`; local checks bind only to localhost. See [`benchmarks/README.md`](../benchmarks/README.md) for the separate save-path performance checks.
-
-The supplied [Quadlet unit](#systemd-quadlet-no-compose-plugin-required) uses the GitLab image. Existing deployments can follow [the GHCR migration steps](#migrate-an-existing-vps-from-ghcr); [cleanup instructions](#remove-automatic-updates-or-uninstall-ghcr-and-gitlab) cover both registries. The GitHub Actions publisher has been removed.
+The image must carry its OCI source revision, version, and creation timestamp. For a remote Docker daemon, add `--host` with its address; local checks bind only to localhost. See [`benchmarks/README.md`](../benchmarks/README.md) for the separate save-path performance checks.
 
 ## Build information and changelog
 
@@ -108,14 +144,16 @@ The supplied Quadlet unit already sets `Environment=TURBO_BASE_PATH=/turbo/`; ed
 
 ### systemd Quadlet (no compose plugin required)
 
-The supplied unit runs `registry.gitlab.com/wiktorjl/turbo-maps:latest`, published by [GitLab CI](#continuous-integration) after the checks pass on `main`. Every merge moves that tag; to decide yourself when to update, [pin a release](#pin-a-release).
+The supplied unit runs `ghcr.io/wiktorjl/foristo:latest`, published to the GitHub Container Registry (GHCR) by [the release workflow](#continuous-integration) after the checks pass on `main`. Every merge moves that tag; to decide yourself when to update, [pin a release](#pin-a-release). The image is for Linux AMD64.
 
-The registry is private. Create a GitLab project deploy token with only [`read_registry`](https://docs.gitlab.com/user/packages/container_registry/authenticate_with_container_registry/) and enter its deploy-token username and token at the login prompts. A personal access token with `read_registry` also works with your GitLab username. Use this persistent token on the VPS, not the temporary CI job credentials. Storing the login under `~/.config` keeps it across reboots; the unit explicitly uses that auth file for both startup pulls and automatic updates.
+The package is private, so the VPS needs a login. Create a [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages&description=Foristo%20VPS) with only the `read:packages` scope, and enter your GitHub username and that token at the login prompts. GHCR [does not accept fine-grained tokens](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). A classic token can read every package your account can, so use it only here. If you give it an expiry date, replace it before then: updates stop when it expires. Storing the login under `~/.config` keeps it across reboots; the unit explicitly uses that auth file for both startup pulls and automatic updates.
+
+If you make the package public, no login is needed. A package keeps its own visibility: making the repository public does not change it. A public package cannot be made private again.
 
 ```bash
 mkdir -p ~/.config/containers
-podman login --authfile ~/.config/containers/auth.json registry.gitlab.com
-podman pull --authfile ~/.config/containers/auth.json registry.gitlab.com/wiktorjl/turbo-maps:latest
+podman login --authfile ~/.config/containers/auth.json ghcr.io
+podman pull --authfile ~/.config/containers/auth.json ghcr.io/wiktorjl/foristo:latest
 mkdir -p ~/.config/containers/systemd
 cp deploy/turbo.container ~/.config/containers/systemd/
 systemctl --user daemon-reload
@@ -126,21 +164,23 @@ curl http://127.0.0.1:3000/healthz
 
 For rootful Podman, run the login/pull commands with `sudo` and `--authfile /root/.config/containers/auth.json` (create its parent directory first), copy the unit to `/etc/containers/systemd/`, and manage it with `sudo systemctl` without `--user`. The unit's `%h` resolves to the service user's home (`/root` for the system service). The supplied unit binds to localhost, enables proxy trust, and serves the app under `/turbo/`; change or remove its `TURBO_BASE_PATH` line for another prefix or a dedicated hostname. To run a locally built image instead, build it with `podman build -f Containerfile -t localhost/turbo:latest .`, set `Image=localhost/turbo:latest` in the unit, and remove `AutoUpdate=registry` and the `io.containers.autoupdate.authfile` label.
 
-### Migrate an existing VPS from GHCR
+### Move an existing VPS from the GitLab registry
 
-Wait for the first successful GitLab default-branch image job, then run the GitLab login and pull commands above on the VPS. Back up the [data volume](#backup) before switching images. Keep the existing `turbo-data` volume and any local port, prefix, proxy, or storage settings.
+Releases from 1.1.52 on are published only to GHCR. A VPS that still names `registry.gitlab.com/wiktorjl/turbo-maps` keeps running, but gets no more updates.
 
-Back up the installed unit before editing it:
+Wait for the first successful release on GitHub, then run the GHCR login and pull commands above on the VPS. Compare the version in **About Foristo** with that release: do not move to an older one, which cannot open a database that a newer version has upgraded. Back up the [data volume](#backup) before switching images. Keep the existing `turbo-data` volume and any local port, prefix, proxy, or storage settings.
+
+Back up the installed unit outside the Quadlet directory before editing it:
 
 ```bash
-cp ~/.config/containers/systemd/turbo.container ~/.config/containers/systemd/turbo.container.bak
+cp ~/.config/containers/systemd/turbo.container ~/turbo.container.bak
 ```
 
-In that installed `turbo.container`, replace the GHCR `Image=` entry and add the auth settings under their respective sections (keep the rest of the unit):
+In the installed `turbo.container`, change the `Image=` line. The auth settings name a file, not a registry, so they stay as they are; add them if your unit has none:
 
 ```ini
 [Container]
-Image=registry.gitlab.com/wiktorjl/turbo-maps:latest
+Image=ghcr.io/wiktorjl/foristo:latest
 AutoUpdate=registry
 Label=io.containers.autoupdate.authfile=%h/.config/containers/auth.json
 
@@ -148,7 +188,7 @@ Label=io.containers.autoupdate.authfile=%h/.config/containers/auth.json
 Environment=REGISTRY_AUTH_FILE=%h/.config/containers/auth.json
 ```
 
-Recreate the service so the running container uses the new image and auto-update credentials:
+If you pinned a release, name one that exists on GHCR, `v1.1.52` or later. Recreate the service so the running container uses the new image:
 
 ```bash
 systemctl --user daemon-reload
@@ -158,27 +198,27 @@ curl http://127.0.0.1:3000/healthz
 podman auto-update --dry-run
 ```
 
-The existing auto-update timer follows the registry named by the container; it needs no registry-specific replacement. Verify that the dry run lists the GitLab image, then remove the old GHCR login if no other containers need it:
+The auto-update timer follows the registry named by the container and needs no change. Check that the dry run lists the GHCR image without an error, then remove the GitLab login if no other containers need it:
 
 ```bash
-podman logout --authfile ~/.config/containers/auth.json ghcr.io
+podman logout --authfile ~/.config/containers/auth.json registry.gitlab.com
 ```
 
-Revoke the old GitHub `read:packages` token if it was dedicated to Foristo. Also remove any GHCR login saved in Podman's default runtime auth file with `podman logout ghcr.io` if you used that location. The GitHub Actions publishing workflow has been replaced by `.gitlab-ci.yml`; a separate GitHub mirror still using the old workflow must have that workflow disabled or removed there too. Compose continues to build locally and needs no registry credentials.
+If you also logged in without `--authfile`, run `podman logout registry.gitlab.com` too. Revoke the GitLab deploy token or personal access token if it was only for Foristo. To go back, restore the saved unit, and restore the backup too if the newer version upgraded the database. Compose builds locally and needs no registry login.
 
 ### Pin a release
 
 `:latest` moves with every merge to `main`, so an automatic update or a new pull can bring a version you have not read about, and upgrade your database with it. Each release also has a `v<version>` tag that never moves. To stay on one until you choose otherwise, name it in the unit:
 
 ```ini
-Image=registry.gitlab.com/wiktorjl/turbo-maps:v1.1.26
+Image=ghcr.io/wiktorjl/foristo:v1.1.52
 ```
 
 Then run `systemctl --user daemon-reload` and `systemctl --user restart turbo.service`. `AutoUpdate=registry` finds nothing to update while a release is pinned. To update, read `CHANGELOG.md`, change the version and restart again. Going back to an older version may also need the snapshot taken before the upgrade; see [Backup](#backup). Compose builds the checkout you have, so there you stay on a release by checking out its version.
 
 ### Automatic updates
 
-With `AutoUpdate=registry`, `podman auto-update` restarts the service when a newer GitLab `:latest` is published. The unit's [`io.containers.autoupdate.authfile` label](https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html#authfile-path) supplies the persistent registry credentials to the updater. `Notify=healthy` holds the start until `/healthz` passes, so an image that never becomes healthy fails the restart and Podman rolls back to the previous image. Rollback restores the image, not the data. If the failed image had already upgraded the database schema (migrations run on startup, before the health check can pass), the previous image refuses to start and says that a newer version has already upgraded this database, so the automatic rollback cannot bring the service back on its own. Either fix forward with a newer image or restore the snapshot the failed image took before upgrading — the newest one in `TURBO_BACKUP_DIR` whose `manifest.json` has `"reason": "schema-upgrade"` — together with the previous image, as described in [Backup](#backup). A failed image does not overwrite that snapshot when it restarts. To return to a specific release on purpose, set `Image=` to its `v<version>` tag.
+With `AutoUpdate=registry`, `podman auto-update` restarts the service when a newer `:latest` is published. The unit's [`io.containers.autoupdate.authfile` label](https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html#authfile-path) supplies the persistent registry credentials to the updater. `Notify=healthy` holds the start until `/healthz` passes, so an image that never becomes healthy fails the restart and Podman rolls back to the previous image. Rollback restores the image, not the data. If the failed image had already upgraded the database schema (migrations run on startup, before the health check can pass), the previous image refuses to start and says that a newer version has already upgraded this database, so the automatic rollback cannot bring the service back on its own. Either fix forward with a newer image or restore the snapshot the failed image took before upgrading — the newest one in `TURBO_BACKUP_DIR` whose `manifest.json` has `"reason": "schema-upgrade"` — together with the previous image, as described in [Backup](#backup). A failed image does not overwrite that snapshot when it restarts. To return to a specific release on purpose, set `Image=` to its `v<version>` tag.
 
 The timer runs daily by default. To check every 10 minutes:
 
@@ -192,9 +232,9 @@ systemctl --user enable --now podman-auto-update.timer
 
 `podman auto-update --dry-run` shows whether an update is pending, `podman auto-update` applies it immediately, and `journalctl --user -u podman-auto-update.service` lists past runs. Replaced images stay on disk until `podman image prune`.
 
-### Remove automatic updates or uninstall (GHCR and GitLab)
+### Remove automatic updates or uninstall
 
-These steps apply to either registry. To stop automatic checks and pulls for Foristo while keeping it running, remove `AutoUpdate=registry` and any `Label=io.containers.autoupdate.authfile=...` line from the installed `turbo.container`, then recreate the container to remove its update labels:
+To stop automatic checks and pulls for Foristo while keeping it running, remove `AutoUpdate=registry` and any `Label=io.containers.autoupdate.authfile=...` line from the installed `turbo.container`, then recreate the container to remove its update labels:
 
 ```bash
 systemctl --user daemon-reload
@@ -221,14 +261,13 @@ systemctl --user daemon-reload
 
 Remove any Foristo-specific Quadlet or service drop-ins you added, and use the timer cleanup above if Foristo was its only consumer. This leaves the `turbo-data` volume intact. To remove a Compose deployment instead, run `podman compose down` from its project directory, without `--volumes`. Do not delete `turbo-data` unless you intend to erase the database and uploads and have a verified backup.
 
-After uninstalling, remove each saved registry login only if no other applications use it (an already absent login may report an error):
+After uninstalling, remove the saved registry login if no other applications use it:
 
 ```bash
 podman logout --authfile ~/.config/containers/auth.json ghcr.io
-podman logout --authfile ~/.config/containers/auth.json registry.gitlab.com
 ```
 
-If you also logged in without `--authfile`, run `podman logout ghcr.io` and `podman logout registry.gitlab.com` to remove those runtime credentials. Revoke any Foristo-only GitHub package token and GitLab deploy/personal access token in the corresponding account or project settings. Do not delete the entire auth file, which may contain other registries. Cached images can be removed with `podman image rm <image-reference>` once no containers use them; the data volume is separate.
+If you also logged in without `--authfile`, run `podman logout ghcr.io` to remove that login. Revoke the GitHub token if it was only for Foristo. If this server ever used the GitLab registry, do the same for `registry.gitlab.com` and its token. Do not delete the entire auth file, which may contain other registries. Cached images can be removed with `podman image rm <image-reference>` once no containers use them; the data volume is separate.
 
 For a rootful installation, use `sudo podman`, `sudo systemctl` without `--user`, `/etc/containers/systemd/turbo.container`, `/etc/systemd/system/podman-auto-update.timer.d/override.conf`, and `/root/.config/containers/auth.json` instead. If lingering was enabled only for Foristo and no other user services need to run after logout, it can also be undone with `loginctl disable-linger "$USER"`.
 

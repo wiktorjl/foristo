@@ -12,13 +12,13 @@ export function parseOptions(args) {
     const name = args[index];
     const value = args[index + 1];
     if (
-      !["--engine", "--image", "--host"].includes(name) ||
+      !["--engine", "--image", "--host", "--pull"].includes(name) ||
       !value ||
       value.startsWith("--") ||
       options[name.slice(2)]
     ) {
       throw new Error(
-        "Usage: npm run test:container -- [--engine docker|podman] [--image registry/image@sha256:digest] [--host docker]",
+        "Usage: npm run test:container -- [--engine docker|podman] [--image registry/image@sha256:digest] [--host docker] [--pull always|never]",
       );
     }
     options[name.slice(2)] = value;
@@ -27,6 +27,8 @@ export function parseOptions(args) {
     throw new Error("Engine must be docker or podman.");
   if (options.host && !/^[a-zA-Z0-9.-]+$/.test(options.host))
     throw new Error("Host must be an IP address or hostname.");
+  if (options.pull && !["always", "never"].includes(options.pull))
+    throw new Error("Pull must be always or never.");
   return options;
 }
 export async function smokeContainer(options = {}) {
@@ -129,7 +131,8 @@ export async function smokeContainer(options = {}) {
   try {
     run(["info"], { quiet: true });
     if (options.image) {
-      run(["pull", image]);
+      // With `never`, test an image that was only built locally.
+      if (options.pull !== "never") run(["pull", image]);
     } else {
       run([
         "build",
