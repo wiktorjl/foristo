@@ -1,0 +1,93 @@
+/* Cards and connections with formatting of their own. Cards without any keep
+   the rules in styles.css, which these must outweigh whatever loads first.
+
+   --shape-line is the border's color: the chosen one, else the accent, else the
+   theme's for the card's state, so an unstyled part keeps reacting as usual. */
+.mindmap-node.styled-node {
+  --shape-default-line: var(--border-strong);
+  --shape-line: var(--node-border-color, var(--node-accent, var(--shape-default-line)));
+  padding: calc(8px * var(--ui-spacing-scale, 1) + var(--node-inset-y)) calc(10px * var(--ui-spacing-scale, 1) + var(--node-inset-x));
+}
+.mindmap-node.styled-node.root-node {
+  --shape-default-line: var(--accent-primary);
+  padding: calc(10px * var(--ui-spacing-scale, 1) + var(--node-inset-y)) calc(14px * var(--ui-spacing-scale, 1) + var(--node-inset-x));
+}
+.mindmap-node.styled-node.starred { --shape-default-line: color-mix(in srgb, var(--accent-star) 65%, transparent); }
+.mindmap-node.styled-node:is(:hover, .selected) { --shape-default-line: var(--accent-primary); }
+
+.mindmap-node.styled-node.custom-fill { background: var(--node-fill); }
+.mindmap-node.styled-node.uniform-border { border: var(--node-border-width) var(--node-border-style) var(--shape-line); }
+.mindmap-node.styled-node.no-border { border-color: transparent; }
+.mindmap-node.styled-node.shape-rectangle { border-radius: 0; }
+/* As CORNER_SIZES in nodeShapes.mjs. */
+.mindmap-node.styled-node.corners-small { border-radius: 4px; }
+.mindmap-node.styled-node.corners-large { border-radius: 20px; }
+/* As PILL_RADIUS in nodeShapes.mjs. */
+.mindmap-node.styled-node.shape-pill { border-radius: 40px; }
+.mindmap-node.styled-node.shape-ellipse { border-radius: 50%; }
+
+/* A chosen border keeps its color, so a ring around it shows the selection. */
+:root .mindmap-node.styled-node.selected { box-shadow: 0 0 0 2px var(--bg-canvas), 0 0 0 4px var(--border-focus), var(--shadow-card); }
+
+/* Shapes drawn by NodeShape. The card's own border only holds its place. */
+:root .mindmap-node.styled-node.drawn-shape { border-color: transparent; background: none; box-shadow: none; animation: none; }
+.node-shape { position: absolute; z-index: -1; overflow: visible; pointer-events: none; }
+.node-shape-outline {
+  fill: var(--node-fill, var(--bg-node));
+  stroke: var(--shape-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.14s ease;
+}
+.root-node .node-shape-outline { fill: var(--node-fill, var(--bg-node-root)); }
+.mindmap-node:is(.accent-indigo, .accent-emerald, .accent-amber, .accent-sky, .accent-violet, .accent-rose) .node-shape-outline {
+  fill: var(--node-fill, color-mix(in srgb, var(--node-accent) 10%, var(--bg-node)));
+}
+.mindmap-node.styled-node.shape-underline .node-shape-outline { fill: none; }
+.no-border .node-shape-outline, .node-shape-outline.fill-only { stroke: none; }
+.node-shape-ring { fill: none; stroke: transparent; stroke-linejoin: round; }
+/* An open shape has no outline to follow; its ring is the area that is selected. */
+.mindmap-node.selected .node-shape-ring { stroke: var(--border-focus); }
+.mindmap-node.selected:is(.shape-underline, .shape-none) .node-shape-ring { stroke-width: 2px; }
+.mindmap-node.reconnect-target .node-shape-ring { stroke: var(--accent-primary); }
+.mindmap-node.pulse-focus .node-shape-ring { animation: shapePulse 1.2s ease-out; }
+@keyframes shapePulse { from { stroke: var(--accent-primary); } to { stroke: transparent; } }
+
+/* The parts at the corners of a card follow a slanted outline. */
+.mindmap-node:is(.shape-ellipse, .shape-diamond, .shape-hexagon, .shape-parallelogram) .node-micro-badges { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.mindmap-node.shape-parallelogram .node-branch-toggle { left: calc(100% - 7px); }
+.mindmap-node.shape-diamond .node-resize-handle { right: calc(25% - 16px); bottom: calc(25% - 16px); }
+.mindmap-node.shape-ellipse .node-resize-handle { right: calc(14.6% - 14px); bottom: calc(14.6% - 14px); }
+.mindmap-node:is(.shape-hexagon, .shape-parallelogram) .node-resize-handle { right: 12px; }
+
+/* Contents on a chosen fill, or in a chosen text color. */
+.mindmap-node.custom-text :is(.node-label-text, .node-content-icon, .node-map-star-btn:not(.active), .node-detail-trigger:not(.has-desc)) { color: var(--node-text); }
+.mindmap-node.custom-text :is(.node-map-star-btn:not(.active), .node-detail-trigger:not(.has-desc)):hover { background: color-mix(in srgb, var(--node-text) 14%, transparent); }
+/* Marks in a theme color get the theme's card behind them. */
+.mindmap-node.custom-fill :is(.node-map-star-btn.active, .node-detail-trigger.has-desc, .node-attachment-indicator) { background: var(--bg-node); }
+/* Notes use the theme's colors throughout; here everything derives from the text. */
+.mindmap-node.custom-text .node-description-preview {
+  --text-primary: var(--node-text); --text-secondary: var(--node-text); --text-muted: var(--node-text);
+  --accent-primary: var(--node-text); --accent-primary-hover: var(--node-text); --accent-emerald: var(--node-text);
+  --accent-primary-soft: color-mix(in srgb, var(--node-text) 10%, transparent);
+  --bg-canvas: var(--accent-primary-soft); --bg-surface: var(--accent-primary-soft); --bg-surface-hover: var(--accent-primary-soft);
+  --bg-input: var(--accent-primary-soft); --bg-elevated: var(--accent-primary-soft); --bg-node: var(--accent-primary-soft);
+  --border-subtle: color-mix(in srgb, var(--node-text) 30%, transparent); --border-strong: color-mix(in srgb, var(--node-text) 50%, transparent);
+  color: var(--node-text);
+}
+
+/* Connections. A chosen color stays when the idea at its end is selected, or it
+   could not be judged while choosing it; a glow marks the selection instead. */
+.edge-group.line-colored .edge-branch-path:where(:not(.selected-edge)) { stroke: var(--line-color); }
+.edge-group.line-colored .edge-port-dot { fill: var(--line-color); }
+.edge-group.line-sized .edge-branch-path { stroke-width: var(--line-width); }
+.mindmap-edges-svg .edge-trunk-path.line-colored { stroke: var(--line-color); }
+.mindmap-edges-svg .edge-trunk-path.line-sized { stroke-width: var(--line-width); }
+.edge-junction-group.line-colored .edge-junction-dot { stroke: var(--line-color); }
+.edge-line-glow {
+  fill: none;
+  stroke: var(--edge-active);
+  stroke-opacity: 0.35;
+  stroke-width: calc(var(--line-width, var(--ui-edge-width, 2px)) + 7px);
+  stroke-linecap: round;
+}

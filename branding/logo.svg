@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="288 288 448 448">
+  <defs>
+    <linearGradient id="tip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4bd295"/><stop offset="1" stop-color="#3cc68b"/></linearGradient>
+    <linearGradient id="crown" gradientUnits="userSpaceOnUse" x1="535" y1="335" x2="440" y2="577"><stop offset="0" stop-color="#31c189"/><stop offset="1" stop-color="#227c5f"/></linearGradient>
+    <linearGradient id="left" gradientUnits="userSpaceOnUse" x1="405" y1="411" x2="385" y2="650"><stop offset="0" stop-color="#2a9069"/><stop offset="1" stop-color="#175c46"/></linearGradient>
+    <linearGradient id="right" gradientUnits="userSpaceOnUse" x1="670" y1="480" x2="450" y2="600"><stop offset="0" stop-color="#219c73"/><stop offset="1" stop-color="#1c6a51"/></linearGradient>
+    <linearGradient id="stem" gradientUnits="userSpaceOnUse" x1="337" y1="713" x2="497" y2="524"><stop offset="0" stop-color="#2f9270"/><stop offset="1" stop-color="#6fc79a"/></linearGradient>
+    <radialGradient id="glow-green"><stop offset="0.35" stop-color="#5cf0b0" stop-opacity="0.55"/><stop offset="1" stop-color="#5cf0b0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow-amber"><stop offset="0.35" stop-color="#ffd98f" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd98f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <!-- Leaf facets. The base shape closes hairline gaps between them. -->
+  <path fill="#1d7156" d="M692 296V434L644 576 542 661 388 672 369 653 349 526 401 411 509 338 562 326Z"/>
+  <path fill="url(#left)" d="M401 411 440 577 423 611 388 672 369 653 349 526Z"/>
+  <path fill="url(#crown)" d="M401 411 509 338 562 326V447L497 524 440 577Z"/>
+  <path fill="url(#right)" d="M562 447 692 434 644 576 423 611 497 524Z"/>
+  <path fill="#17573f" d="M423 611 492 606 542 661 388 672 369 653Z"/>
+  <path fill="#1d7156" d="M492 600 644 576 542 661Z"/>
+  <path fill="url(#tip)" d="M562 326 692 296 562 447Z"/>
+  <path fill="#1cb380" d="M692 296V434L562 447Z"/>
+  <!-- Fine veins -->
+  <path fill="none" stroke="#b4f9cd" stroke-opacity="0.38" stroke-width="3" d="M401 411 482 417M503 404 556 331M402 413 411 500M632 480 688 437M584 516 641 573M548 590 641 576"/>
+  <!-- Stem and branches -->
+  <path fill="url(#stem)" d="M332 698 418 603 490 519 619 377 623 381 503 529 430 616 343 729Z"/>
+  <path fill="#86d8ab" d="M410 509 415 509 428 608 419 610Z"/>
+  <path fill="#bfe0a9" d="M422 607 536 591 536 596 426 614Z"/>
+  <path fill="#c9e3ab" d="M490 418 495 418 501 522 492 526Z"/>
+  <path fill="#9deabf" d="M496 521 583 514 621 484 624 488 585 518 497 528Z"/>
+  <path fill="#c8f8cc" d="M349 698 423 608 495 522 619 377 623 381 500 527 427 613Z"/>
+  <!-- Ideas -->
+  <g fill="url(#glow-green)"><circle cx="412" cy="509" r="34"/><circle cx="621" cy="379" r="34"/><circle cx="623" cy="486" r="34"/></g>
+  <g fill="url(#glow-amber)"><circle cx="493" cy="418" r="34"/><circle cx="536" cy="593" r="34"/></g>
+  <g fill="#47dca1"><circle cx="412" cy="509" r="16"/><circle cx="623" cy="486" r="16"/></g>
+  <circle cx="621" cy="379" r="16" fill="#95f7bd"/>
+  <g fill="#e5cf9a"><circle cx="493" cy="418" r="16"/><circle cx="536" cy="593" r="16"/></g>
+  <g fill="#c6fadd"><circle cx="412" cy="509" r="9.5"/><circle cx="623" cy="486" r="9.5"/></g>
+  <circle cx="621" cy="379" r="9.5" fill="#e3ffe6"/>
+  <g fill="#fff8db"><circle cx="493" cy="418" r="9.5"/><circle cx="536" cy="593" r="9.5"/></g>
+</svg>

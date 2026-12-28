@@ -1,0 +1,87 @@
+/* The project switcher: one search field over two columns, projects on the
+   left and the open project on the right. Phones stack them in one sheet. */
+.turbo-header .settings-popover.project-switcher { left: 0; right: auto; width: min(620px, calc(100vw - 32px)); padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.turbo-header .settings-popover.project-switcher.no-project { width: min(360px, calc(100vw - 32px)); }
+.project-switcher:focus { outline: none; }
+
+.switcher-search { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); }
+.switcher-search input { flex: 1; min-width: 0; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; outline: none; }
+.switcher-search input::placeholder { color: var(--text-muted); }
+.switcher-search input::-webkit-search-cancel-button { display: none; }
+.switcher-search:focus-within { color: var(--accent-primary-hover); }
+.switcher-total { flex: none; color: var(--text-muted); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.switcher-ghost-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.switcher-ghost-btn:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.switcher-primary-btn { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--accent-primary); color: white; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.switcher-primary-btn:disabled { opacity: .5; cursor: default; }
+.switcher-error { margin: 8px 14px 0; }
+
+.switcher-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; flex: 1; }
+.project-switcher.no-project .switcher-columns { grid-template-columns: minmax(0, 1fr); }
+.switcher-projects, .switcher-side { display: flex; flex-direction: column; min-height: 0; padding: 8px; }
+.switcher-side { border-left: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--bg-surface-hover) 35%, transparent); overflow-y: auto; max-height: min(520px, calc(100dvh - 150px)); }
+.switcher-actions { display: flex; flex-direction: column; }
+.switcher-actions .popover-menu-item { min-height: 34px; }
+.project-switcher .popover-section-title { padding: 6px 10px 5px; margin: 0; }
+
+.switcher-project-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: min(380px, calc(100dvh - 260px)); padding-bottom: 4px; }
+.switcher-project { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.switcher-project:hover, .switcher-project:focus-visible { background: var(--bg-surface-hover); }
+.switcher-project > svg { flex: none; color: var(--text-muted); }
+.switcher-project.current { background: var(--accent-primary-soft); }
+.switcher-project.current > svg { color: var(--accent-primary-hover); }
+.switcher-project-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.switcher-project-name { font-size: 12.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.switcher-project-meta { color: var(--text-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.switcher-create-row .switcher-project-name { color: var(--accent-primary-hover); }
+.switcher-empty { margin: 4px 10px 8px; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.switcher-project-actions { display: flex; gap: 4px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+.switcher-project-actions .popover-menu-item { flex: 1 1 auto; min-width: 0; padding-inline: 8px; white-space: nowrap; color: var(--text-secondary); }
+.switcher-project-actions .popover-menu-item:hover { color: var(--text-primary); }
+.switcher-new-project[aria-expanded='true'] { color: var(--accent-primary-hover); background: var(--bg-surface-hover); }
+
+.switcher-current-card { display: flex; flex-direction: column; gap: 3px; margin: 0 2px 6px; padding: 8px; }
+.switcher-current-card strong { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.switcher-current-card span { color: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.switcher-jump-title { margin-top: 6px !important; border-top: 1px solid var(--border-subtle); padding-top: 12px !important; }
+.switcher-jump-label { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.switcher-jump-label small { color: var(--text-muted); font-size: 10px; font-weight: 500; }
+.switcher-starred { display: flex; flex-direction: column; min-height: 0; }
+.switcher-starred-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 4px 4px 10px; color: var(--text-secondary); font-size: 11px; font-weight: 500; }
+.switcher-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 9px; border: 1px solid var(--border-subtle); border-radius: 999px; background: transparent; color: var(--text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.switcher-chip:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.switcher-chip.active { border-color: transparent; background: var(--accent-star-soft); color: var(--accent-star); }
+.switcher-starred-list { display: flex; flex-direction: column; gap: 1px; }
+.switcher-starred-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher-starred-item.selected { background: var(--bg-surface-hover); }
+
+@media (--mobile-layout) {
+  /* One sheet under the header: the open project's actions as tiles, all
+     projects, then its key ideas. A search shows only the matching projects. */
+  .turbo-header .settings-popover.project-switcher, .turbo-header .settings-popover.project-switcher.no-project { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto; overflow-y: auto; overscroll-behavior: contain; }
+  .switcher-search { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+  .switcher-search input { min-height: 44px; font-size: 16px; }
+  .switcher-ghost-btn, .switcher-primary-btn { min-height: 44px; }
+  .switcher-ghost-btn { width: 44px; }
+  .switcher-columns { display: flex; flex-direction: column; flex: none; }
+  .switcher-side { display: contents; }
+  .switcher-project-list { max-height: none; overflow: visible; }
+  .switcher-current, .switcher-jump { padding: 8px; }
+  .switcher-current { order: -1; border-bottom: 1px solid var(--border-subtle); }
+  .switcher-jump { border-top: 1px solid var(--border-subtle); }
+  .switcher-jump-title { margin-top: 0 !important; border-top: 0; padding-top: 6px !important; }
+  .project-switcher.searching :is(.switcher-current, .switcher-jump) { display: none; }
+  .switcher-current-card { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 8px 8px; }
+  .switcher-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .switcher-actions .popover-menu-item { flex-direction: column; justify-content: center; gap: 5px; min-height: 64px; padding: 8px 4px; border: 1px solid var(--border-subtle); text-align: center; font-size: 12px; }
+  .switcher-actions .popover-menu-item > svg { width: 18px; height: 18px; }
+  .switcher-actions .project-menu-version { display: none; }
+  .switcher-project { min-height: 48px; }
+  .switcher-chip { min-height: 44px; padding-inline: 12px; }
+  .switcher-jump kbd { display: none; }
+}
+@media (max-width: 480px) {
+  .switcher-create { flex-wrap: wrap; padding: 10px 12px; }
+  .switcher-create input { flex: 1 1 calc(100% - 28px); }
+  .switcher-create .switcher-ghost-btn { margin-left: auto; }
+}

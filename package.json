@@ -1,0 +1,70 @@
+{
+  "name": "turbo",
+  "version": "1.1.51",
+  "description": "Foristo — High-Speed Mind Mapping & Idea Capture Web App",
+  "homepage": "https://gitlab.com/wiktorjl/turbo-maps",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "pretest": "npm run build",
+    "package:desktop": "node scripts/package-desktop.mjs",
+    "start:desktop-app": "npm run build && npm --prefix desktop start --",
+    "package:desktop-app": "node scripts/package-desktop-app.mjs",
+    "test:desktop-app": "node scripts/smoke-desktop-app.mjs",
+    "test:container": "node scripts/smoke-container.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "npm run build && node --test tests/*.browser.mjs",
+    "screenshots": "npm run build && node scripts/capture-screenshots.mjs",
+    "benchmark:large-map": "npm run build && node scripts/benchmark-large-map.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --project tsconfig.contracts.json",
+    "format:check": "prettier --check .gitlab-ci.yml package.json eslint.config.mjs tsconfig.contracts.json scripts/smoke-container.mjs scripts/benchmark-save-path.mjs",
+    "benchmark:save-path": "npm run build && node scripts/benchmark-save-path.mjs"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "express": "^5.1.0",
+    "lucide-react": "^1.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "saxes": "^6.0.0",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@eslint/js": "^10.0.1",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@types/node": "^24.19.2",
+    "@vitejs/plugin-react": "^5.0.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "katex": "^0.19.2",
+    "mermaid": "^13.0.0",
+    "playwright-core": "^1.64.1",
+    "prettier": "^3.9.10",
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0"
+  },
+  "overrides": {
+    "eslint": {
+      "minimatch": "^11.0.1"
+    },
+    "@eslint/config-array": {
+      "minimatch": "^11.0.1"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

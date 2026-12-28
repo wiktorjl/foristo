@@ -1,0 +1,69 @@
+services:
+  turbo:
+    build:
+      context: .
+      dockerfile: Containerfile
+      args:
+        TURBO_COMMIT_SHA: "${TURBO_COMMIT_SHA:-}"
+        TURBO_BUILD_DATE: "${TURBO_BUILD_DATE:-}"
+    image: localhost/turbo:latest
+    # This image is built locally or loaded from an archive, never pulled.
+    # To run a published image instead, name a release, such as
+    # registry.gitlab.com/wiktorjl/turbo-maps:v1.1.26, remove pull_policy and
+    # start without --build. Every merge moves the registry's :latest tag.
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "${TURBO_BIND_ADDR:-127.0.0.1}:${TURBO_PORT:-3000}:3000"
+    environment:
+      TURBO_BASE_PATH: "${TURBO_BASE_PATH:-/}"
+      TURBO_SEED_DEMO: "${TURBO_SEED_DEMO:-0}"
+      TURBO_TRUST_PROXY: "${TURBO_TRUST_PROXY:-0}"
+      TURBO_ADMIN_USERNAME: "${TURBO_ADMIN_USERNAME:-}"
+      TURBO_ADMIN_PASSWORD: "${TURBO_ADMIN_PASSWORD:-}"
+      TURBO_ALLOW_SIGNUPS: "${TURBO_ALLOW_SIGNUPS:-}"
+      TURBO_ACCOUNT_PROJECT_LIMIT: "${TURBO_ACCOUNT_PROJECT_LIMIT:-200}"
+      TURBO_ACCOUNT_STORAGE_BYTES: "${TURBO_ACCOUNT_STORAGE_BYTES:-1073741824}"
+      TURBO_ACCOUNT_TEXT_BYTES: "${TURBO_ACCOUNT_TEXT_BYTES:-1073741824}"
+      TURBO_PROJECT_TEXT_BYTES: "${TURBO_PROJECT_TEXT_BYTES:-67108864}"
+      TURBO_REQUESTS_PER_MINUTE: "${TURBO_REQUESTS_PER_MINUTE:-1200}"
+      TURBO_TRANSFERS_PER_MINUTE: "${TURBO_TRANSFERS_PER_MINUTE:-30}"
+      TURBO_BACKUP_DIR: /data/backups
+      TURBO_BACKUP_KEEP: "${TURBO_BACKUP_KEEP:-3}"
+      TURBO_HISTORY_ALL_HOURS: "${TURBO_HISTORY_ALL_HOURS:-24}"
+      TURBO_HISTORY_HOURLY_DAYS: "${TURBO_HISTORY_HOURLY_DAYS:-7}"
+      TURBO_HISTORY_RETENTION_DAYS: "${TURBO_HISTORY_RETENTION_DAYS:-90}"
+      TURBO_SCRYPT_N: "${TURBO_SCRYPT_N:-131072}"
+      TURBO_SCRYPT_MAXMEM_BYTES: "${TURBO_SCRYPT_MAXMEM_BYTES:-268435456}"
+      TURBO_ASSET_DIR: /data/uploads
+      TURBO_ASSET_MAX_BYTES: "${TURBO_ASSET_MAX_BYTES:-10485760}"
+      TURBO_ASSET_TYPES: "${TURBO_ASSET_TYPES:-image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain}"
+      TURBO_ASSETS_PER_MAP: "${TURBO_ASSETS_PER_MAP:-200}"
+      TURBO_ASSETS_PER_NODE: "${TURBO_ASSETS_PER_NODE:-32}"
+      TURBO_ASSET_GRACE_SECONDS: "${TURBO_ASSET_GRACE_SECONDS:-86400}"
+      TURBO_AI_TIMEOUT_MS: "${TURBO_AI_TIMEOUT_MS:-120000}"
+      TURBO_AI_ALLOWED_ORIGINS: "${TURBO_AI_ALLOWED_ORIGINS:-}"
+    volumes:
+      - turbo-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 15s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  turbo-data:
+    name: "${TURBO_DATA_VOLUME:-turbo-data}"

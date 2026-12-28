@@ -1,0 +1,31 @@
+.confirm-modal.paste-text-dialog { width: min(760px, 100%); }
+.paste-text-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.paste-text-panes > * {
+  height: min(320px, 45dvh);
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.paste-text-panes > textarea { resize: none; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; overflow: auto; }
+.paste-text-panes > textarea::placeholder { color: var(--text-muted); }
+.paste-text-panes > :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -1px; }
+.paste-text-preview { overflow: auto; }
+.paste-text-preview ol { margin: 0; padding: 0; list-style: none; }
+.paste-text-preview li { display: flex; align-items: center; gap: 6px; min-height: 24px; padding-left: calc(var(--depth) * 16px); }
+.paste-text-preview li > svg { flex: none; color: var(--text-secondary); }
+.paste-text-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paste-text-empty { margin: 0; color: var(--text-secondary); }
+.paste-text-problem { margin: 0; color: var(--accent-danger); font-size: 13px; line-height: 1.5; }
+.paste-text-count { margin-right: auto; color: var(--text-secondary); font-size: 13px; }
+.paste-text-dialog .confirm-btn.primary { border: 1px solid transparent; background: var(--accent-primary); color: var(--text-on-accent); }
+@media (--mobile-layout) {
+  .paste-text-panes { grid-template-columns: 1fr; }
+  .paste-text-panes > * { height: min(220px, 26dvh); }
+  /* Smaller text makes Safari zoom in when the field gets focus. */
+  .paste-text-panes > textarea { font-size: 16px; }
+}

@@ -1,0 +1,22 @@
+.project-transfer-dialog.with-preview { width: min(620px, 100%); }
+.import-preview { display: flex; flex-direction: column; gap: 10px; min-width: 0; text-align: left; font-size: 13px; }
+.import-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--text-secondary); }
+.import-preview-heading span { flex-shrink: 0; }
+.import-preview-title { min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); font-size: 14px; }
+.import-tree { position: relative; flex-shrink: 0; max-height: min(300px, 38dvh); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); }
+.import-tree:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.import-tree-row { position: absolute; inset-inline: 0; display: flex; align-items: center; gap: 6px; padding-inline-end: 10px; color: var(--text-primary); cursor: default; }
+.import-tree-row[aria-expanded] { cursor: pointer; }
+.import-tree:focus-visible .import-tree-row[aria-selected="true"] { background: var(--accent-primary-soft); }
+.import-tree-row svg { flex: none; color: var(--text-secondary); }
+.import-tree-row svg.open { transform: rotate(90deg); }
+.import-tree-dot { flex: none; width: 14px; height: 14px; background: radial-gradient(circle, var(--text-secondary) 0 2px, transparent 2.5px); }
+.import-tree-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-notices h3 { margin: 4px 0; font-size: 12px; font-weight: 600; color: var(--text-primary); }
+.import-notices ul { margin: 0; padding-inline-start: 18px; color: var(--text-secondary); line-height: 1.55; overflow-wrap: anywhere; }
+.import-notice-examples::before { content: ': '; }
+.import-notice-examples { color: var(--text-primary); }
+.import-sheet { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); }
+.import-sheet select { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); color: var(--text-primary); font: inherit; }
+.project-transfer-dialog.dropping { outline: 2px dashed var(--accent-primary); outline-offset: -6px; }
+@media (pointer: coarse) { .import-sheet select { min-height: 48px; font-size: 16px; } }

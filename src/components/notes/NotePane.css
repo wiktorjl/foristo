@@ -1,0 +1,69 @@
+/* The parts of note editing shared by Notes and idea details: the view switch,
+   notices, and Reading, which matches Live preview's sizes (MarkdownEditor.css)
+   so changing views does not change the text. */
+.note-mode-switch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+.note-mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.note-mode-switch button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.note-mode-switch button.active { background: var(--bg-input); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+
+.note-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+.note-banner.error {
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger);
+}
+.note-banner button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.note-pane-editor { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; }
+.note-pane-editor[hidden], .note-pane-reader[hidden] { display: none; }
+.note-pane-loading { padding: 8px 6px; color: var(--text-muted); font-size: 13px; }
+.note-pane-reader { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.note-pane-reader:focus { outline: none; }
+.note-pane-reader:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; border-radius: 6px; }
+
+.note-pane-reader .md-heading { letter-spacing: -0.01em; color: inherit; }
+.note-pane-reader .md-h1 { padding-bottom: 0; border-bottom: 0; font-size: 1.85em; }
+.note-pane-reader .md-h2 { font-size: 1.5em; }
+.note-pane-reader .md-h3 { font-size: 1.25em; }
+.note-pane-reader .md-h4 { font-size: 1.1em; }
+.note-pane-reader :is(.md-h5, .md-h6) { font-size: 1em; color: var(--text-secondary); }
+.note-pane-reader .md-code-block { font-size: .88em; }
+/* Notes are documents: tables follow the text in every view, and bold cells stay
+   ordinary bold rather than the green figures map cards show. */
+:is(.note-pane-reader, .note-pane-editor) .md-table { font-size: .9em; }
+:is(.note-pane-reader, .note-pane-editor) .md-table tbody td strong { color: inherit; font-family: inherit; }

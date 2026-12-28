@@ -1,0 +1,177 @@
+/* Keep the toolbar clear of the details drawer. */
+.canvas-toolbar-zone {
+  --toolbar-right: 0px;
+  position: absolute;
+  left: 0;
+  right: var(--toolbar-right);
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  padding: 12px 16px 16px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.canvas-toolbar-zone .canvas-bottom-hud {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: calc(12px * var(--ui-radius-scale, 1));
+  background: var(--bg-elevated);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.canvas-toolbar-main { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.toolbar-view-controls, .toolbar-map-controls { display: flex; align-items: center; gap: 2px; }
+.canvas-toolbar-main .hud-btn { min-width: 32px; height: 32px; justify-content: center; font-weight: 500; }
+.canvas-toolbar-main .hud-sep { flex-shrink: 0; margin: 0 5px; }
+.canvas-toolbar-main .hud-zoom-readout { min-width: 45px; font-size: 11px; }
+.toolbar-routing { display: flex; align-items: center; gap: 4px; padding: 0 6px; color: var(--text-secondary); }
+.toolbar-routing select { width: 118px; border: 0; border-radius: 5px; padding: 7px 2px; background: var(--bg-surface); color: var(--text-secondary); font: inherit; font-size: 11px; cursor: pointer; }
+.canvas-toolbar-main .toolbar-pin.active { color: var(--accent-primary-hover); }
+.toolbar-branches { position: relative; display: flex; }
+.branch-visibility-popover {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  right: 0;
+  width: min(270px, calc(100vw - 24px));
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+.branch-visibility-popover label, .branch-visibility-popover small { color: var(--text-secondary); }
+.branch-visibility-popover small { line-height: 1.5; }
+.branch-visibility-popover select, .branch-visibility-actions button {
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  padding: 6px 10px;
+}
+.branch-visibility-actions { display: flex; gap: 8px; }
+.branch-visibility-actions button { flex: 1; cursor: pointer; }
+.toolbar-reveal { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; width: 64px; height: 22px; padding: 0; border-radius: 8px 8px 0 0; border: 1px solid var(--border-strong); background: var(--bg-surface); color: var(--text-secondary); cursor: pointer; opacity: 0; pointer-events: none; }
+.canvas-toolbar-zone.toolbar-hidden .canvas-bottom-hud { opacity: 0; transform: translateY(12px); pointer-events: none; }
+.canvas-toolbar-zone.toolbar-hidden .toolbar-reveal { opacity: 1; pointer-events: auto; }
+/* Tabbing into the controls reveals them immediately, before React handles focus. */
+.canvas-toolbar-zone:focus-within .canvas-bottom-hud { opacity: 1; transform: none; pointer-events: auto; }
+.canvas-toolbar-zone:focus-within .toolbar-reveal { opacity: 0; pointer-events: none; }
+.turbo-workspace .minimap-card { bottom: 82px; }
+.minimap-surface { position: relative; flex: 1; min-height: 0; }
+.minimap-header { gap: 4px; padding: 4px 6px 4px 10px; }
+.minimap-fit-link { margin-left: auto; padding: 4px 0; white-space: nowrap; }
+.minimap-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.minimap-close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+/* Its own layer: canvas changes beneath the overview must not repaint its shapes. */
+.minimap-surface .minimap-svg { width: 100%; height: 100%; will-change: transform; }
+.minimap-camera-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; }
+
+@media (min-width: 901px) {
+  .detail-drawer-open .canvas-toolbar-zone { --toolbar-right: calc(var(--detail-drawer-size) + 6px); }
+  .detail-drawer-open .toolbar-action-label { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1200px) {
+  .toolbar-action-label { display: none; }
+  .detail-drawer-open .canvas-toolbar-main { flex-wrap: wrap; }
+  .detail-drawer-open .toolbar-map-controls > .hud-sep { display: none; }
+  .detail-drawer-open .toolbar-routing { padding: 0; }
+  .detail-drawer-open .toolbar-routing > svg { display: none; }
+  .detail-drawer-open .toolbar-map-controls .hud-btn { min-width: 28px; padding: 6px; }
+}
+@media (--mobile-layout) {
+  .turbo-workspace .canvas-toolbar-zone { left: 0; right: 0; }
+  .canvas-toolbar-zone { padding: 0; }
+  .canvas-toolbar-zone .canvas-bottom-hud {
+    width: 100%;
+    padding: 4px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg-surface);
+  }
+  .canvas-toolbar-main { position: relative; justify-content: space-between; gap: 2px; }
+  /* Flatten the desktop clusters and popover wrappers so every mobile control shares width equally. */
+  .toolbar-view-controls, .toolbar-map-controls, .toolbar-branches, .toolbar-layout { display: contents; }
+  .branch-visibility-popover {
+    right: max(6px, env(safe-area-inset-right));
+    width: min(280px, calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  .branch-visibility-popover select { font-size: 16px; }
+  .canvas-toolbar-main .hud-sep { display: none; }
+  .canvas-toolbar-main .hud-btn, .canvas-toolbar-main .hud-zoom-readout { flex: 1 1 0; min-width: 0; min-height: 44px; height: 44px; padding: 4px 2px; }
+  .canvas-bottom-hud .mobile-bottom-dock { position: static; height: auto; min-height: 48px; padding: 0; margin: 0; background: transparent; border: 0; }
+  .canvas-bottom-hud .mobile-dock-btn { font-size: 10px; }
+  .toolbar-reveal { bottom: env(safe-area-inset-bottom); min-height: 44px; }
+  /* The note of the selected idea, a tap away without knowing about Details. */
+  .mobile-note-peek { display: flex; order: -1; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--border-subtle); background: transparent; color: var(--text-secondary); font: inherit; font-size: 12.5px; text-align: left; }
+  .mobile-note-peek > svg { flex: none; }
+  .mobile-note-peek > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-note-peek > strong { flex: none; color: var(--accent-primary); font-weight: 600; }
+}
+/* Eight equal buttons are narrower than the longest label. */
+@media (max-width: 340px) {
+  .canvas-bottom-hud .mobile-dock-btn { flex: 1 1 auto; min-width: 34px; font-size: 9px; }
+}
+@media (min-width: 640px) and (max-height: 500px) and (pointer: coarse) {
+  .canvas-toolbar-zone .canvas-bottom-hud { flex-direction: row; align-items: center; gap: 12px; }
+  /* All in one row on a low screen: no room for a line of the note. */
+  .mobile-note-peek { display: none; }
+  .canvas-toolbar-main { flex: 1.15; min-width: 0; }
+  .canvas-bottom-hud .mobile-bottom-dock { flex: 1; min-width: 0; }
+  .canvas-bottom-hud .mobile-dock-btn { min-width: min(39.6px, 4.8vw); font-size: 9px; }
+}
+
+.toolbar-layout { position: relative; display: flex; }
+.map-layout-popover {
+  position: absolute; bottom: calc(100% + 14px); right: 0;
+  width: min(364px, calc(100vw - 24px)); padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  background: var(--bg-surface); box-shadow: var(--shadow-card);
+  color: var(--text-primary); font-size: 12px;
+}
+.map-layout-popover label, .map-layout-popover small { color: var(--text-secondary); line-height: 1.5; }
+.map-layout-popover select, .map-layout-actions button {
+  min-height: 44px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--bg-elevated); color: var(--text-primary); font: inherit; padding: 6px 10px;
+}
+.map-layout-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.map-layout-actions button { display: flex; gap: 8px; align-items: center; text-align: left; cursor: pointer; }
+.map-layout-actions button:hover { background: var(--bg-surface-hover); }
+.map-layout-actions svg { flex-shrink: 0; }
+.minimap-node.collapsed { stroke-dasharray: 5 3; stroke-width: 3px; }
+.minimap-hidden-count { fill: var(--text-primary); font-weight: 700; pointer-events: none; }
+@media (--mobile-layout) {
+  .map-layout-popover {
+    right: max(6px, env(safe-area-inset-right));
+    width: min(364px, calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  .map-layout-popover select { font-size: 16px; }
+}
+@media (--desktop-layout) {
+  @media (pointer: coarse) {
+    .canvas-toolbar-main .hud-btn, .canvas-toolbar-main .hud-zoom-readout, .detail-drawer-open .toolbar-map-controls .hud-btn { min-width: 40px; min-height: 44px; }
+    .toolbar-routing select { width: auto; max-width: none; min-height: 44px; }
+    .minimap-close, .minimap-fit-link { min-width: 44px; min-height: 44px; }
+    .turbo-workspace .minimap-card { bottom: 94px; }
+  }
+}

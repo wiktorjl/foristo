@@ -1,0 +1,7 @@
+# Orca workspace configuration: https://orca.dev/docs/model/orca-yaml
+# Ignored files to copy into new workspaces are listed in .worktreeinclude.
+scripts:
+  # Unlike npm install, npm ci never changes package-lock.json.
+  setup: npm ci
+# Start agents only after the dependencies are installed.
+setupAgentStartupPolicy: wait-for-setup

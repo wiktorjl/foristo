@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createNodeSaveQueue } from '../src/utils/nodeSaveQueue.mjs';
+import { nodeContentUndo } from '../src/utils/nodeContentUndo.mjs';
+
+test('reference changes share content undo/redo and failed-save retry without losing newer edits', async (t) => {
+  const before = { id: 'node', color: 'amber', asset_ids: ['asset-original'], attachment_labels: { 'asset-original': 'Original label' } };
+  const patch = { color: 'sky', asset_ids: ['asset-new'], attachment_labels: { 'asset-new': 'New label' } };
+  const undo = nodeContentUndo(before, patch);
+  assert.deepEqual(undo.beforePatch, { color: 'amber', asset_ids: ['asset-original'], attachment_labels: { 'asset-original': 'Original label' } });
+  assert.deepEqual(undo.afterPatch, patch);
+  patch.asset_ids.push('later-mutation');
+  patch.attachment_labels['asset-new'] = 'Later label';
+  assert.deepEqual(undo.afterPatch.asset_ids, ['asset-new'], 'undo snapshots must not share mutable arrays');
+  assert.equal(undo.afterPatch.attachment_labels['asset-new'], 'New label');
+  assert.equal(nodeContentUndo(before, { description: 'notes', asset_ids: ['asset-original'] }), null);
+  assert.deepEqual(nodeContentUndo({ id: 'legacy' }, { asset_ids: ['asset-new'] }).beforePatch, { asset_ids: [] });
+  assert.deepEqual(nodeContentUndo({ id: 'legacy' }, { attachment_labels: { 'asset-new': 'Label' } }).beforePatch, { attachment_labels: {} });
+  let offline = true;
+  let state;
+  const writes = [];
+  const queue = createNodeSaveQueue({ delay: 60000, onChange: (value) => { state = value; }, save: async (_map, _id, value) => {
+    if (offline) throw new Error('offline');
+    writes.push(value);
+  } });
+  t.after(() => queue.clear());
+  queue.enqueue('map', 'node', undo.afterPatch);
+  assert.equal(await queue.flushAll(), false);
+  assert.equal(state.node.status, 'error');
+  assert.deepEqual(queue.overlay(before).asset_ids, ['asset-new']);
+  queue.enqueue('map', 'node', { description: 'keep notes' });
+  offline = false;
+  assert.equal(await queue.flushAll(), true);
+  assert.deepEqual(writes[0], { ...undo.afterPatch, description: 'keep notes' });
+  queue.enqueue('map', 'node', undo.beforePatch);
+  await queue.flushAll();
+  assert.deepEqual(writes[1].asset_ids, ['asset-original']);
+  queue.enqueue('map', 'node', undo.afterPatch);
+  await queue.flushAll();
+  assert.deepEqual(writes[2].asset_ids, ['asset-new']);
+});
+
+test('asset client uses prefixed authenticated blob requests and avoids uncertain upload replay', async (t) => {
+  const previous = Object.fromEntries(['document', 'localStorage', 'window', 'fetch'].map((key) => [key, globalThis[key]]));
+  t.after(() => { for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+  } });
+  const values = new Map([['turbo_auth_token', 'test-session']]);
+  globalThis.localStorage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+  globalThis.document = { baseURI: 'https://example.test/apps/turbo/' };
+  const events = [];
+  globalThis.window = { dispatchEvent: (event) => events.push(event.type) };
+  const calls = [];
+  let mode = 'ok';
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: url.href, options });
+    if (mode === 'lost') throw new Error('lost response');
+    if (mode === 'expired') return Response.json({ error: 'Please log in.' }, { status: 401 });
+    if (options.method === 'POST') return Response.json({ asset: { id: 'asset-file' } });
+    return new Response('download bytes');
+  };
+  const { api, waitForPendingMutations } = await import('../src/utils/api.js');
+  const file = new File(['upload bytes'], 'Résumé.txt');
+  await api.uploadAsset('map with spaces', file);
+  await waitForPendingMutations();
+  assert.equal(calls[0].url, 'https://example.test/apps/turbo/api/maps/map%20with%20spaces/assets');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-session');
+  assert.equal(calls[0].options.headers['X-File-Name'], encodeURIComponent(file.name));
+  assert.equal(calls[0].options.body, file);
+  const blob = await api.downloadAsset('map', 'asset-file');
+  assert.equal(await blob.text(), 'download bytes');
+  assert.equal(calls[1].url, 'https://example.test/apps/turbo/api/maps/map/assets/asset-file');
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer test-session');
+  assert.equal('responseType' in calls[1].options, false);
+  mode = 'lost';
+  const before = calls.length;
+  await assert.rejects(api.uploadAsset('map', file), /Could not reach server/);
+  assert.equal(calls.length, before + 1, 'an uncertain upload is not replayed');
+  await waitForPendingMutations();
+  mode = 'expired';
+  await assert.rejects(api.downloadAsset('map', 'asset-file'), { status: 401 });
+  assert.deepEqual(events, ['turbo:unauthorized']);
+  assert.equal(values.has('turbo_auth_token'), false);
+});

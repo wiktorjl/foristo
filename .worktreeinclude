@@ -1,0 +1,4 @@
+# Ignored files that Orca copies from the primary checkout into new workspaces.
+# Tracked files, such as .env.example, are skipped.
+.env
+/.env.*

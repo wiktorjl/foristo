@@ -1,0 +1,78 @@
+/* Sits above the map controls, inside their zone, so it never covers them. */
+.canvas-toolbar-zone { flex-direction: column; align-items: center; gap: 8px; }
+.selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--accent-primary);
+  border-radius: calc(12px * var(--ui-radius-scale, 1));
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  pointer-events: auto;
+}
+.selection-toolbar-count { padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.selection-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.selection-toolbar button > svg { flex: none; }
+@media (hover: hover) { .selection-toolbar button:hover { background: var(--bg-surface-hover); color: var(--text-primary); } }
+.selection-toolbar button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.selection-toolbar button.danger { color: var(--accent-danger); }
+.selection-toolbar .selection-toolbar-clear { color: var(--accent-primary); font-weight: 600; }
+/* Choosing a parent has its own message, in the same place on phones. */
+.turbo-workspace:has(.canvas-reconnect-help) .selection-toolbar { display: none; }
+.turbo-app-shell:has(.selection-toolbar) .turbo-toast { bottom: 122px; }
+
+.canvas-toolbar-main .toolbar-select { display: none; }
+
+.canvas-marquee {
+  position: absolute;
+  z-index: 20;
+  border: 1px solid var(--accent-primary);
+  background: var(--accent-primary-soft);
+  pointer-events: none;
+}
+/* The idea that details and single-idea commands use, among several. */
+.mindmap-node.selected-primary { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+
+@media (max-width: 1200px) {
+  .detail-drawer-open .selection-toolbar button > span { display: none; }
+}
+@media (--mobile-layout) {
+  .selection-toolbar { width: calc(100% - 12px); max-width: 520px; }
+  .selection-toolbar-count { padding: 0 6px 0 8px; font-size: 14px; }
+  .selection-toolbar-count:has(+ .selection-toolbar-clear) { flex: 1; white-space: normal; }
+  .selection-toolbar button { flex: 1 1 0; min-width: 0; padding: 0 4px; min-height: 44px; }
+  .selection-toolbar button > span, .selection-toolbar-word { display: none; }
+  .selection-toolbar .selection-toolbar-clear { flex: 0 0 auto; min-width: 44px; font-size: 14px; }
+  .turbo-app-shell:has(.selection-toolbar) .turbo-toast { bottom: calc(178px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 640px) and (max-height: 500px) and (pointer: coarse) {
+  .turbo-app-shell:has(.selection-toolbar) .turbo-toast { bottom: calc(126px + env(safe-area-inset-bottom)); }
+}
+@media (--desktop-layout) {
+  @media (any-pointer: coarse) {
+    .canvas-toolbar-main .toolbar-select { display: inline-flex; }
+    /* Room for this button beside a wide details drawer; see DRAWER_CANVAS_ROOM. */
+    .detail-drawer-open .toolbar-routing select { width: 82px; }
+  }
+  @media (pointer: coarse) { .selection-toolbar button { min-width: 44px; height: 44px; } }
+}

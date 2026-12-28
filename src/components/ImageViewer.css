@@ -1,0 +1,44 @@
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  overflow: auto;
+  padding: calc(64px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgb(0 0 0 / 88%);
+  overscroll-behavior: contain;
+}
+.image-viewer > img {
+  place-self: center;
+  max-width: 100%;
+  max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  cursor: zoom-in;
+}
+.image-viewer.actual-size > img { max-width: none; max-height: none; cursor: zoom-out; }
+/* A picture wider than the window scrolls from its left edge, not from its middle. */
+.image-viewer.actual-size { justify-content: safe center; align-content: safe center; }
+.image-viewer-actions {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+.image-viewer-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 10px;
+  background: rgb(20 20 24 / 90%);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.image-viewer-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+img[data-enlarge] { cursor: zoom-in; }
+img[data-enlarge]:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

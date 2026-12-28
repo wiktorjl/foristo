@@ -1,0 +1,11 @@
+{
+  "name": "Foristo",
+  "wordmark": "foristo",
+  "slug": "foristo",
+  "tagline": "High-Speed Mind Mapping & Idea Capture",
+  "category": "Mind Mapping",
+  "badge": "MIND MAPS & NOTES",
+  "description": "Capture ideas, connect thoughts, and turn mind maps into plans.",
+  "backgroundColor": "#0b0d12",
+  "iconColors": ["#26694f", "#0f2e2d"]
+}

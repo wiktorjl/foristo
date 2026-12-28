@@ -1,0 +1,61 @@
+.confirm-btn.template-primary { border: 1px solid transparent; background: var(--accent-primary); color: var(--text-on-accent); }
+.confirm-btn.template-primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
+.template-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.template-field :is(input, textarea) { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; resize: vertical; }
+.template-field ::placeholder { color: var(--text-muted); opacity: 1; }
+.template-omitted { padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); color: var(--text-primary); font-size: 12.5px; line-height: 1.5; }
+
+.confirm-modal.template-dialog { width: min(820px, 100%); height: min(640px, calc(100dvh - 32px)); padding: 0; gap: 0; overflow: hidden; }
+.template-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 8px 20px; }
+.template-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.template-close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.template-search { display: flex; align-items: center; gap: 8px; margin: 0 20px 12px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); color: var(--text-muted); }
+.template-search:focus-within { border-color: var(--border-focus); outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.template-search input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; outline: none; }
+.template-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); flex: 1; min-height: 0; border-block: 1px solid var(--border-subtle); }
+.template-list { min-height: 0; padding: 8px 12px 14px; overflow-y: auto; }
+.template-list fieldset { min-width: 0; border: 0; }
+.template-list legend { padding: 10px 8px 5px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.template-option { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+.template-option:hover { background: var(--bg-surface-hover); }
+.template-option:has(input:checked) { background: var(--accent-primary-soft); }
+.template-option:has(input:focus-visible) { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.template-option input { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--accent-primary); outline: none; }
+.template-option > span { min-width: 0; }
+.template-option strong, .template-option small { display: block; overflow-wrap: anywhere; }
+.template-option strong { font-size: 13.5px; font-weight: 600; }
+.template-option small { margin-top: 2px; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+.template-note { margin: 12px 8px 0; color: var(--text-secondary); font-size: 12.5px; line-height: 1.55; }
+.template-link { border: 0; background: none; color: var(--accent-primary-hover); font: inherit; text-decoration: underline; cursor: pointer; }
+.template-preview { min-width: 0; min-height: 0; padding: 18px 20px; overflow-y: auto; border-left: 1px solid var(--border-subtle); background: var(--bg-canvas); }
+.template-preview-text :is(strong, small) { display: block; }
+.template-preview-text strong { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.template-preview-text p { margin: 5px 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.template-preview-text small { margin-top: 5px; color: var(--text-secondary); font-size: 12px; }
+.template-manage { display: flex; gap: 8px; margin-top: 12px; }
+.template-manage button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 12.5px; cursor: pointer; }
+.template-manage button:hover { background: var(--bg-surface-hover); }
+.template-manage .danger { color: var(--accent-danger); }
+.template-outline { margin-top: 14px; list-style: none; }
+.template-outline li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0 3px calc(var(--depth, 0) * 18px); color: var(--text-primary); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.template-outline li:not(.template-outline-rest)::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.template-outline li[style*='--depth: 2'] { color: var(--text-secondary); font-size: 12.5px; }
+.template-outline .template-outline-rest { color: var(--text-secondary); font-size: 12px; }
+.template-dialog > .rail-form-error { padding: 10px 20px 0; }
+.template-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 12px 20px 16px; }
+.template-footer > :first-child { flex: 1; min-width: 0; }
+.template-footer > p { align-self: center; }
+.template-footer .confirm-btn { flex: none; }
+
+@media (--mobile-layout) {
+  .confirm-modal.template-dialog { height: 100%; }
+  .template-body { display: block; overflow-y: auto; }
+  .template-list { overflow: visible; }
+  .template-option { min-height: 48px; }
+  .template-close { width: 44px; height: 44px; }
+  .template-search input, .template-field :is(input, textarea) { min-height: 44px; font-size: 16px; }
+  .template-manage button { min-height: 44px; }
+  .template-list .template-preview { margin: 4px 0 8px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: 8px; }
+  .template-list .template-preview-text :is(strong, p) { display: none; }
+  .template-list .template-outline { max-height: 40dvh; overflow-y: auto; }
+}

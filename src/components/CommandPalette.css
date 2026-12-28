@@ -1,0 +1,70 @@
+.finder-dialog .finder-heading { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0; }
+.finder-dialog .finder-heading h2 { font-size: 16px; font-weight: 650; margin: 0; }
+.finder-dialog .cmd-search-input { min-width: 0; font-size: 16px; }
+.finder-dialog .cmd-search-input::-webkit-search-cancel-button { display: none; }
+.finder-dialog .finder-result-status { padding: 9px 16px 0; font-size: 12px; color: var(--text-secondary); }
+.finder-dialog .finder-selection-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.finder-dialog .cmd-map-card { cursor: default; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: transparent; }
+.finder-dialog .finder-map-open { flex: 1; border: 0; background: none; padding: 4px 0; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.finder-dialog .finder-result-selected { box-shadow: none; background: var(--accent-primary-soft); }
+.finder-dialog .cmd-map-title, .finder-dialog .cmd-map-last-edited strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finder-dialog .cmd-map-last-edited { min-width: 0; }
+.finder-dialog .cmd-map-last-edited > svg { flex-shrink: 0; }
+.finder-dialog .cmd-map-last-edited > span { flex-shrink: 0; }
+.finder-dialog .cmd-map-title-row { width: 100%; }
+.finder-dialog .cmd-map-title-row { flex-wrap: nowrap; }
+.finder-dialog .cmd-map-title-row svg, .finder-dialog .active-map-pill { flex-shrink: 0; }
+.finder-dialog .cmd-map-title { min-width: 0; }
+.finder-dialog .cmd-map-title { max-width: 100%; }
+.finder-dialog .cmd-map-actions { flex-shrink: 0; }
+.finder-dialog .finder-more-btn, .finder-dialog .cmd-clear-btn { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.finder-dialog .jump-last-edited-chip, .finder-dialog .cmd-new-map-toggle { min-height: 36px; }
+.finder-dialog .finder-empty-note { font-size: 13px; color: var(--text-secondary); margin: 6px 0; }
+.finder-dialog .finder-node-text { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.finder-dialog .finder-node-place { overflow: hidden; font-size: 11.5px; color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.finder-dialog .cmd-node-label { overflow: hidden; text-overflow: ellipsis; }
+.finder-dialog .cmd-node-map-badge { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.finder-dialog .cmd-node-right { max-width: 40%; flex-shrink: 0; }
+.finder-dialog .cmd-node-left > svg { flex-shrink: 0; }
+.finder-dialog .cmd-empty-create { flex-direction: column; align-items: flex-start; overflow-wrap: anywhere; }
+.finder-dialog .new-map-inline-form input { min-width: 0; font-size: 16px; }
+.finder-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+.finder-dialog .cmd-section-header { font-family: inherit; font-size: 13px; letter-spacing: 0; font-weight: 600; }
+.finder-dialog .cmd-map-list, .finder-dialog .cmd-node-list { gap: 2px; }
+.finder-dialog .cmd-node-row { min-height: 52px; border: 0; background: transparent; }
+.finder-dialog .cmd-node-row:hover, .finder-dialog .cmd-map-card:hover { background: var(--bg-surface-hover); }
+.finder-dialog .cmd-node-row.finder-result-selected, .finder-dialog .cmd-map-card.finder-result-selected { background: var(--accent-primary-soft); }
+.finder-dialog .cmd-search-header { margin: 12px 16px 0; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); }
+.finder-dialog .cmd-search-header:focus-within { border-color: var(--border-focus); outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.finder-dialog .cmd-search-input { min-height: 40px; }
+.finder-dialog .cmd-search-input:focus-visible { outline: none; }
+.finder-dialog .new-map-inline-form { padding: 8px 0; border: 0; background: transparent; }
+.finder-dialog .new-map-inline-form input { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-input); padding: 10px 12px; }
+.finder-dialog .finder-more-btn { border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.finder-dialog .finder-more-btn:hover, .finder-dialog .finder-more-btn[aria-expanded='true'] { background: var(--bg-surface-hover); color: var(--text-primary); }
+.finder-project-overflow { position: relative; }
+.finder-project-menu { position: absolute; right: 0; top: 100%; z-index: 2; width: max-content; padding: 4px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface); box-shadow: var(--shadow-elevated); }
+.finder-project-menu button { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 40px; border: 0; border-radius: 6px; background: transparent; color: var(--accent-danger); font: inherit; font-size: 13px; cursor: pointer; }
+.finder-project-menu button:hover { background: var(--accent-danger-soft); }
+@media (--mobile-layout) {
+  .finder-backdrop.modal-backdrop { padding: max(10px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .finder-dialog.cmd-palette { max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 12px; }
+  .finder-dialog .cmd-body { padding: 12px; }
+  .finder-dialog .cmd-map-card { padding: 8px 4px; gap: 4px; }
+  .finder-dialog .finder-map-open { min-height: 44px; }
+  .finder-dialog .cmd-map-actions { gap: 2px; }
+  .finder-dialog .finder-more-btn, .finder-dialog .cmd-clear-btn, .finder-dialog .jump-last-edited-chip, .finder-dialog .cmd-new-map-toggle, .finder-project-menu button { min-height: 44px; min-width: 44px; }
+  .finder-dialog .cmd-node-row { min-height: 52px; gap: 7px; }
+  .finder-dialog .cmd-footer-hints { gap: 8px 12px; font-size: 10px; }
+}
+@media (max-width: 600px) {
+  .finder-dialog .jump-last-edited-chip { padding: 8px; border: 0; }
+  .finder-dialog .jump-last-edited-chip svg { display: none; }
+  .finder-dialog .active-map-pill { display: none; }
+  .finder-dialog .new-map-inline-form { flex-direction: column; }
+  .finder-dialog .new-map-inline-form input { min-height: 44px; }
+  .finder-dialog .cmd-node-map-badge { max-width: 85px; }
+}
+@media (pointer: coarse) {
+  .finder-dialog .cmd-footer { display: none; }
+}

@@ -1,0 +1,37 @@
+[Unit]
+Description=Foristo mind-mapping server
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# Every merge to main moves :latest. To update only when you choose to, name a
+# release here, such as :v1.1.26 (see docs/deployment.md).
+Image=registry.gitlab.com/wiktorjl/turbo-maps:latest
+AutoUpdate=registry
+Label=io.containers.autoupdate.authfile=%h/.config/containers/auth.json
+ContainerName=turbo
+PublishPort=127.0.0.1:3000:3000
+Volume=turbo-data:/data
+Environment=TURBO_DB_PATH=/data/turbo.db
+Environment=TURBO_ASSET_DIR=/data/uploads
+Environment=TURBO_SEED_DEMO=0
+Environment=TURBO_TRUST_PROXY=1
+Environment=TURBO_BASE_PATH=/turbo/
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+StopTimeout=15
+HealthCmd=node -e 'fetch("http://127.0.0.1:3000/healthz").then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+Notify=healthy
+
+[Service]
+Environment=REGISTRY_AUTH_FILE=%h/.config/containers/auth.json
+Restart=always
+
+[Install]
+WantedBy=default.target

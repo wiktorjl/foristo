@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="288 288 448 448">
+  <!-- The same leaf for 64 px and below: fewer facets, no fine veins, and a heavier stem and dots. -->
+  <path fill="#24936c" d="M700 288V438L648 584 542 672 384 682 360 656 338 526 392 404 506 328 562 314Z"/>
+  <path fill="#36c58d" d="M392 404 506 328 562 314V447L425 610Z"/>
+  <path fill="#5ce0a5" d="M562 314 700 288 562 447Z"/>
+  <path fill="#1fbd87" d="M700 288V438L562 447Z"/>
+  <path fill="none" stroke="#d6fbdc" stroke-width="22" stroke-linejoin="round" d="M330 722 425 610 497 524 616 388M497 524 484 432M425 610 548 588"/>
+  <circle cx="616" cy="388" r="33" fill="#efffef"/>
+  <g fill="#ffd98a"><circle cx="484" cy="428" r="33"/><circle cx="552" cy="587" r="33"/></g>
+</svg>

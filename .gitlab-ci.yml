@@ -1,0 +1,315 @@
+# Test changes, package desktop builds and publish default-branch container images.
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+stages:
+  - test
+  - build
+  - verify-image
+  - publish
+
+default:
+  interruptible: true
+
+test:
+  stage: test
+  image: node:24-bookworm
+  timeout: 15 minutes
+  variables:
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+  rules:
+    - when: on_success
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: node-24
+    paths:
+      - .npm/
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run lint
+    - npm run typecheck
+    - npm run format:check
+    # `npm test` builds first (pretest): the server enables the strict Content-Security-Policy
+    # only when dist/index.html exists.
+    - npm test
+    # Only a default-branch build is the release its version names; an unmerged
+    # bundle is labelled as a prerelease of it (1.2.3-pre.g<sha> sorts before 1.2.3).
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        npm run package:desktop
+      else
+        npm run package:desktop -- --prerelease "pre.g$CI_COMMIT_SHORT_SHA"
+      fi
+  artifacts:
+    name: "desktop-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - release/*-desktop-*.tar.gz
+      - release/*-desktop-*.tar.gz.sha256
+    expire_in: 30 days
+
+# Every browser test in Chromium, split by file over two jobs that run beside `test`.
+# The build jobs wait for both.
+test-browser:
+  stage: test
+  image: node:24-bookworm
+  timeout: 15 minutes
+  parallel: 2
+  variables:
+    # Chromium on Linux needs a UTF-8 locale to preserve Unicode download filenames.
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+  rules:
+    - when: on_success
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: node-24
+    paths:
+      - .npm/
+    policy: pull
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+    - npx playwright-core install --with-deps chromium
+    - export TURBO_BROWSER_EXECUTABLE="$(node -p "require('playwright-core').chromium.executablePath()")"
+    - node --test --test-shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" tests/*.browser.mjs
+
+# The browser tests whose features depend on the engine, in Firefox too. The build
+# jobs do not wait for these.
+test-firefox:
+  stage: test
+  image: node:24-bookworm
+  timeout: 15 minutes
+  parallel: 2
+  variables:
+    TURBO_BROWSER: firefox
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+  rules:
+    - when: on_success
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: node-24
+    paths:
+      - .npm/
+    policy: pull
+  script:
+    # Node skips a file that does not exist, so a renamed test would go unnoticed.
+    - ls $(grep -v '^#' tests/firefox-tests.txt)
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+    - npx playwright-core install --with-deps firefox
+    - node --test --test-shard="$CI_NODE_INDEX/$CI_NODE_TOTAL" $(grep -v '^#' tests/firefox-tests.txt)
+
+# Every merge must release a new version (see AGENTS.md). Two branches that make the
+# same bump merge without a Git conflict, so compare with the target branch before
+# merging and with the previous default-branch head after it; a duplicate version
+# fails here and is never built or tagged.
+release-check:
+  stage: test
+  image: node:24-bookworm
+  timeout: 5 minutes
+  variables:
+    GIT_DEPTH: "20"
+  script:
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        TURBO_RELEASE_BASE="$CI_COMMIT_BEFORE_SHA"
+        case "$TURBO_RELEASE_BASE" in ''|0000000000000000000000000000000000000000) TURBO_RELEASE_BASE="$CI_COMMIT_SHA^1" ;; esac
+        git cat-file -e "$TURBO_RELEASE_BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$TURBO_RELEASE_BASE"
+      else
+        git fetch --no-tags --depth=1 origin "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$CI_DEFAULT_BRANCH}"
+        TURBO_RELEASE_BASE=FETCH_HEAD
+      fi
+      node scripts/check-release.mjs --base "$TURBO_RELEASE_BASE"
+      printf 'TURBO_VERSION=%s\n' "$(node -p "require('./package.json').version")" > release.env
+  artifacts:
+    reports:
+      dotenv: release.env
+    expire_in: 7 days
+
+# Build each Mac installer separately so users download only their architecture.
+build-macos-dmg:
+  stage: build
+  needs:
+    - job: test
+      artifacts: false
+    - job: test-browser
+      artifacts: false
+    - job: release-check
+      artifacts: true
+  rules:
+    - when: on_success
+  tags: [saas-macos-medium-m1]
+  image: macos-27-xcode-27
+  timeout: 20 minutes
+  parallel:
+    matrix:
+      - MAC_ARCH: [arm64, x64]
+  variables:
+    TURBO_COMMIT_SHA: "$CI_COMMIT_SHA"
+  script:
+    - npm ci
+    - npm ci --prefix desktop
+    - |
+      version="$TURBO_VERSION"
+      set -- --platform mac --arch "$MAC_ARCH"
+      if [ "${CI_COMMIT_BRANCH:-}" != "$CI_DEFAULT_BRANCH" ]; then
+        label="pre.g$CI_COMMIT_SHORT_SHA"
+        version="$version-$label"
+        set -- "$@" --prerelease "$label"
+      fi
+      npm run package:desktop-app -- "$@"
+      cd release/app
+      dmg="$(node -p "require('../../branding/brand.json').name")-$version-mac-$MAC_ARCH.dmg"
+      hdiutil verify "$dmg"
+      shasum -a 256 "$dmg" > "$dmg.sha256"
+  artifacts:
+    name: "macos-$MAC_ARCH-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - release/app/*-mac-$MAC_ARCH.dmg
+      - release/app/*-mac-$MAC_ARCH.dmg.sha256
+    expire_in: 30 days
+
+# Build a candidate without changing any tag used by installations.
+build-image:
+  stage: build
+  needs: [test, test-browser, release-check]
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+  image:
+    name: moby/buildkit:rootless
+    entrypoint: [""]
+  timeout: 20 minutes
+  resource_group: container-image
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  before_script:
+    - mkdir -p "$HOME/.docker"
+    - |
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' \
+        "$CI_REGISTRY" \
+        "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" \
+        > "$HOME/.docker/config.json"
+  script:
+    # One platform and no attestation output preserve the plain manifest used by Podman auto-update.
+    - |
+      test -n "$TURBO_VERSION"
+      TURBO_IMAGE_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      buildctl-daemonless.sh build \
+        --metadata-file image-metadata.json \
+        --frontend dockerfile.v0 \
+        --local context=. \
+        --local dockerfile=. \
+        --opt filename=Containerfile \
+        --opt platform=linux/amd64 \
+        --opt "build-arg:TURBO_COMMIT_SHA=$CI_COMMIT_SHA" \
+        --opt "build-arg:TURBO_BUILD_DATE=$TURBO_IMAGE_BUILT_AT" \
+        --opt "label:org.opencontainers.image.source=$CI_PROJECT_URL" \
+        --opt "label:org.opencontainers.image.revision=$CI_COMMIT_SHA" \
+        --opt "label:org.opencontainers.image.created=$TURBO_IMAGE_BUILT_AT" \
+        --opt "label:org.opencontainers.image.version=$TURBO_VERSION" \
+        --import-cache "type=registry,ref=$CI_REGISTRY_IMAGE:buildcache" \
+        --export-cache "type=registry,ref=$CI_REGISTRY_IMAGE:buildcache,mode=max" \
+        --output "type=image,name=$CI_REGISTRY_IMAGE:candidate-$CI_PIPELINE_ID,push=true"
+      TURBO_IMAGE_DIGEST="$(sed -n 's/.*"containerimage.digest": "\(sha256:[a-f0-9]*\)".*/\1/p' image-metadata.json)"
+      test "${#TURBO_IMAGE_DIGEST}" -eq 71
+      printf 'TURBO_IMAGE_DIGEST=%s\n' "$TURBO_IMAGE_DIGEST" > image.env
+  artifacts:
+    reports:
+      dotenv: image.env
+    paths: [image-metadata.json]
+    expire_in: 7 days
+
+# This runner needs Docker-in-Docker with the /certs/client TLS volume enabled.
+# Tests run the published candidate by digest, including native Alpine modules.
+verify-image:
+  stage: verify-image
+  image: node:24-alpine
+  needs:
+    - job: build-image
+      artifacts: true
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+  timeout: 10 minutes
+  services:
+    - name: docker:29-dind
+      alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_CERT_PATH: /certs/client
+    DOCKER_TLS_VERIFY: "1"
+  before_script:
+    - apk add --no-cache docker-cli
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - node scripts/smoke-container.mjs --engine docker --host docker --image "$CI_REGISTRY_IMAGE@$TURBO_IMAGE_DIGEST"
+    # Publication consumes only this verification receipt. Retrying the build
+    # alone must never replace a previously verified digest at promotion time.
+    - printf 'TURBO_VERIFIED_IMAGE_DIGEST=%s\n' "$TURBO_IMAGE_DIGEST" > verified-image.env
+  artifacts:
+    reports:
+      dotenv: verified-image.env
+    expire_in: 7 days
+
+# Copy the tested manifest without rebuilding it. Serializing promotion and
+# checking main's head prevents an older pipeline from moving latest backward.
+publish-image:
+  stage: publish
+  image: node:24-alpine
+  needs:
+    - job: build-image
+      artifacts: false
+    - job: verify-image
+      artifacts: true
+    - job: release-check
+      artifacts: true
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+  resource_group: container-image
+  interruptible: false
+  timeout: 10 minutes
+  before_script:
+    - apk add --no-cache git skopeo
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | skopeo login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - |
+      TURBO_MAIN_SHA="$(git ls-remote origin "refs/heads/$CI_DEFAULT_BRANCH" | cut -f1)"
+      if [ "$TURBO_MAIN_SHA" != "$CI_COMMIT_SHA" ]; then
+        echo 'A newer default-branch revision exists; leaving release tags unchanged.'
+        exit 0
+      fi
+      test "${#TURBO_VERIFIED_IMAGE_DIGEST}" -eq 71
+      test -n "$TURBO_VERSION"
+      # A version names exactly one image. A retried pipeline re-tags the same
+      # digest; a different digest means the version was reused and must not move.
+      if TURBO_RELEASED_DIGEST="$(skopeo inspect --format '{{.Digest}}' "docker://$CI_REGISTRY_IMAGE:v$TURBO_VERSION" 2>&1)"; then
+        test -n "$TURBO_RELEASED_DIGEST" || exit 1
+      else
+        case "$TURBO_RELEASED_DIGEST" in
+          *": manifest unknown"*|"manifest unknown"*) TURBO_RELEASED_DIGEST="" ;;
+          *) printf '%s\n' "$TURBO_RELEASED_DIGEST" >&2; exit 1 ;;
+        esac
+      fi
+      if [ -n "$TURBO_RELEASED_DIGEST" ] && [ "$TURBO_RELEASED_DIGEST" != "$TURBO_VERIFIED_IMAGE_DIGEST" ]; then
+        echo "Tag v$TURBO_VERSION already names $TURBO_RELEASED_DIGEST; increment the version instead of reusing it."
+        exit 1
+      fi
+      skopeo copy --preserve-digests "docker://$CI_REGISTRY_IMAGE@$TURBO_VERIFIED_IMAGE_DIGEST" "docker://$CI_REGISTRY_IMAGE:v$TURBO_VERSION"
+      skopeo copy --preserve-digests "docker://$CI_REGISTRY_IMAGE@$TURBO_VERIFIED_IMAGE_DIGEST" "docker://$CI_REGISTRY_IMAGE:sha-$CI_COMMIT_SHA"
+      skopeo copy --preserve-digests "docker://$CI_REGISTRY_IMAGE@$TURBO_VERIFIED_IMAGE_DIGEST" "docker://$CI_REGISTRY_IMAGE:sha-$CI_COMMIT_SHORT_SHA"
+      skopeo copy --preserve-digests "docker://$CI_REGISTRY_IMAGE@$TURBO_VERIFIED_IMAGE_DIGEST" "docker://$CI_REGISTRY_IMAGE:latest"

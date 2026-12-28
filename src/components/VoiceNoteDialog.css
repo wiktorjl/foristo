@@ -1,0 +1,45 @@
+.voice-backdrop { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 24px; background: var(--bg-overlay); backdrop-filter: blur(4px); }
+.voice-dialog { position: relative; display: flex; flex-direction: column; width: min(580px, 100%); max-height: calc(100dvh - 48px); overflow: hidden; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-elevated); }
+.voice-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--border-subtle); }
+.voice-header > div { display: flex; align-items: center; gap: 10px; }
+.voice-header svg { color: var(--accent-primary); }
+.voice-header h2 { font-size: 20px; letter-spacing: -0.025em; }
+.voice-header, .voice-actions { flex-shrink: 0; }
+.voice-close { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 8px; color: var(--text-secondary); background: transparent; cursor: pointer; }
+.voice-close:hover { background: var(--bg-surface-hover); }
+.voice-body { padding: 22px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; font-size: 14px; line-height: 1.6; }
+.voice-body > p { margin-bottom: 12px; }
+.voice-hint { color: var(--text-secondary); font-size: 12px; }
+.voice-error { color: var(--accent-danger); overflow-wrap: anywhere; }
+.voice-status { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 8px; color: var(--text-secondary); text-align: center; }
+.voice-status > svg { color: var(--accent-primary); }
+.voice-status.voice-review { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 4px 0 12px; font-size: 13px; }
+.voice-status time { font-size: 20px; font-variant-numeric: tabular-nums; }
+.voice-recording-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-danger); }
+.voice-review { display: flex; flex-direction: column; gap: 8px; }
+.voice-review label { font-size: 13px; color: var(--text-secondary); }
+.voice-review textarea { width: 100%; min-height: 140px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 8px; padding: 12px; background: var(--bg-input); color: var(--text-primary); font: inherit; line-height: 1.6; }
+.voice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--border-subtle); }
+.voice-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 12px; background: var(--bg-input); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; }
+.voice-button:hover:not(:disabled) { background: var(--bg-surface-hover); }
+.voice-button.voice-primary { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--text-on-accent); }
+.voice-button.voice-primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
+.voice-button:disabled { opacity: 0.55; cursor: default; }
+.voice-discard-backdrop { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--bg-overlay); }
+.voice-discard { width: min(380px, 100%); padding: 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-surface); box-shadow: var(--shadow-elevated); font-size: 14px; line-height: 1.6; }
+.voice-discard h3 { font-size: 16px; margin-bottom: 6px; }
+.voice-discard p { color: var(--text-secondary); }
+.voice-discard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.voice-spinner { animation: voice-spin 1s linear infinite; }
+@keyframes voice-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .voice-spinner { animation: none; } }
+@media (--mobile-layout) {
+  .voice-backdrop { inset: auto 0 auto; top: var(--voice-viewport-top, 0px); height: var(--voice-viewport-height, 100dvh); padding: 0; }
+  .voice-dialog { width: 100%; height: 100%; max-height: 100%; border: 0; border-radius: 0; }
+  .voice-header { padding: max(12px, env(safe-area-inset-top)) 16px 12px; }
+  .voice-body { flex: 1; padding: 20px 16px; }
+  .voice-actions { padding: 14px 16px max(14px, env(safe-area-inset-bottom)); }
+  .voice-button, .voice-close { min-height: 48px; }
+  .voice-close { min-width: 48px; }
+  .voice-review textarea { font-size: 16px; }
+}

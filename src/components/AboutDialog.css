@@ -1,0 +1,42 @@
+.about-backdrop { position: fixed; inset: 0; z-index: 130; display: grid; place-items: center; padding: 24px; background: var(--bg-overlay); backdrop-filter: blur(4px); }
+.about-dialog { width: min(680px, 100%); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-elevated); }
+.about-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--border-subtle); }
+.about-header > div { display: flex; align-items: center; gap: 12px; }
+.about-header > div > svg { color: var(--accent-primary); }
+.about-header h2 { font-size: 20px; line-height: 1.4; }
+.about-close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.about-close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.about-body { min-height: 0; padding: 24px; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; line-height: 1.65; }
+.about-body:focus-visible { outline-offset: -3px; }
+.about-metadata { margin: 0; }
+.about-version > div { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+.about-version dt { color: var(--text-secondary); }
+.about-version dd { margin: 0; font-size: 22px; font-weight: 600; }
+.about-build-details { margin-top: 24px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.about-build-details summary { padding: 12px 0; min-height: 48px; cursor: pointer; font-weight: 500; }
+.about-metadata > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+.about-metadata dt { color: var(--text-secondary); }
+.about-metadata dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.about-metadata code, .about-deployments code { font-size: 12px; user-select: all; }
+.about-hint { margin-top: 14px; color: var(--text-secondary); font-size: 12px; }
+.about-changelog { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.about-changelog .md-h1 { font-size: 20px; }
+.about-changelog .md-h2 { font-size: 16px; }
+.about-changelog .md-h3 { font-size: 14px; }
+.about-changelog .md-list { padding-left: 20px; }
+.about-deployments { margin-top: 24px; border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.about-deployments summary { cursor: pointer; min-height: 44px; }
+.about-deployments ol { list-style: none; padding: 0; margin: 0; }
+.about-deployments li { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
+.about-deployments li span { color: var(--text-secondary); font-size: 12px; }
+.about-error { color: var(--accent-danger); }
+.about-error button { margin-top: 12px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--bg-input); color: var(--text-primary); cursor: pointer; }
+@media (--mobile-layout) {
+  .about-backdrop { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .about-dialog { max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 12px; }
+  .about-header { padding: 12px 16px; }
+  .about-body { padding: 16px; }
+}
+@media (max-width: 640px) {
+  .about-metadata > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

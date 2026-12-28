@@ -1,0 +1,21 @@
+.node-attachments { min-width: 0; padding: 0; scroll-margin: 12px; }
+.node-attachments.dragging { outline: 2px dashed var(--accent-primary); outline-offset: 6px; background: var(--bg-surface-hover); }
+.node-attachments:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+.attachment-hint { margin: 10px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.attachment-list { list-style: none; padding: 0; margin: 0; }
+.node-attachment, .attachment-upload-job { display: grid; gap: 7px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--border-subtle); margin-top: 12px; font-size: 12px; overflow-wrap: anywhere; }
+.attachment-name { font-weight: 600; color: var(--text-primary); }
+.attachment-meta, .attachment-filename { color: var(--text-secondary); font-size: 11px; }
+.attachment-actions, .attachment-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.attachment-error { margin-top: 8px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.attachment-error > span { width: 100%; }
+.attachment-rename { display: grid; gap: 7px; min-width: 0; }
+.attachment-rename input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-input); color: var(--text-primary); padding: 9px; font: inherit; }
+.attachment-upload-job progress { width: 100%; accent-color: var(--accent-primary); }
+.node-attachment-indicator { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 3px; width: 36px; height: 22px; padding: 0; border: none; border-radius: 6px; background: var(--accent-primary-soft); color: var(--accent-primary); font: inherit; font-size: 10px; cursor: pointer; touch-action: manipulation; }
+.node-attachment-indicator:hover { background: var(--bg-surface-hover); }
+.node-attachment-indicator:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .node-attachments button { min-height: 44px; }
+  .node-attachment-indicator::before { content: ''; position: absolute; width: 44px; height: 44px; }
+}

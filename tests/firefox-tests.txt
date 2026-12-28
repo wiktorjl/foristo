@@ -1,0 +1,28 @@
+# The browser tests CI also runs in Firefox: what engines do differently, such as
+# the clipboard, files and downloads, stored drafts, text editing, touch, pointer
+# drags, recording, and drawing maps and text. Chromium runs every browser test.
+# Add a file here when its feature depends on the engine.
+tests/attachments.browser.mjs
+tests/clipboard.browser.mjs
+tests/detailResize.browser.mjs
+tests/engineInput.browser.mjs
+tests/fileImport.browser.mjs
+tests/hierarchyOrder.browser.mjs
+tests/ideaGroups.browser.mjs
+tests/images.browser.mjs
+tests/largeContent.browser.mjs
+tests/largeMap.browser.mjs
+tests/nodeLabelFit.browser.mjs
+tests/nodeResize.browser.mjs
+tests/noteEditing.browser.mjs
+tests/notes.browser.mjs
+tests/phones.browser.mjs
+tests/projectTransfer.browser.mjs
+tests/reconnect.browser.mjs
+tests/responsiveFocus.browser.mjs
+tests/saveRecovery.browser.mjs
+tests/saveResilience.browser.mjs
+tests/sessionIsolation.browser.mjs
+tests/transferNotices.browser.mjs
+tests/visualExport.browser.mjs
+tests/voiceNotes.browser.mjs

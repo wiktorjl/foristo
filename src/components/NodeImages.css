@@ -1,0 +1,23 @@
+.node-thumbnail, .detail-image-preview { display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--bg-input, var(--bg-node)); border-radius: 7px; }
+.node-thumbnail { width: 160px; max-width: 100%; height: 96px; margin: 0 auto 8px; flex-shrink: 0; }
+.node-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
+.detail-image-preview { min-height: 120px; }
+.detail-image-preview img { display: block; max-width: 100%; max-height: 520px; object-fit: contain; }
+.image-loading, .image-recovery { font-size: 11px; color: var(--text-secondary); text-align: center; padding: 8px; }
+.image-recovery button { display: inline-flex; gap: 4px; align-items: center; margin: 5px; color: var(--text-primary); background: var(--bg-node); border: 1px solid var(--border-strong); border-radius: 5px; padding: 5px; cursor: pointer; }
+.node-images { min-width: 0; padding: 0; }
+.node-images.dragging { outline: 2px dashed var(--accent-primary); outline-offset: 6px; background: var(--bg-surface-hover); }
+.image-drop-hint { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.node-image-entry { margin: 20px 0 0; }
+.node-image-entry figcaption { display: grid; gap: 7px; margin-top: 9px; }
+.node-image-entry label { font-size: 12px; color: var(--text-secondary); }
+.node-image-entry input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-input, var(--bg-node)); color: var(--text-primary); padding: 9px; font: inherit; }
+.image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.image-upload-job { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; overflow-wrap: anywhere; }
+.image-upload-job > span:first-child { width: 100%; font-weight: 600; }
+.image-upload-job progress { width: 100%; accent-color: var(--accent-primary); }
+.image-upload-notice { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 30px); padding: 8px 14px; border-radius: 8px; background: var(--bg-node); color: var(--text-primary); border: 1px solid var(--border-strong); font-size: 12px; z-index: 120; display: flex; gap: 8px; align-items: center; }
+@media (max-width: 600px) { .image-upload-notice { box-sizing: border-box; width: calc(100% - 30px); flex-wrap: wrap; } }
+@media (pointer: coarse) { .node-images button, .image-recovery button { min-height: 44px; } }
+/* A phone's details fill the screen, with the idea's title and tabs at the top. */
+@media (--mobile-layout) { body:has(.detail-mobile-screen) .image-upload-notice { top: auto; bottom: max(16px, env(safe-area-inset-bottom)); } }
