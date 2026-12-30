@@ -1,4 +1,4 @@
-const { AI_SLOTS, AI_AUDIT_LIMIT } = require('../shared/ai.mjs');
+const { AI_SLOTS, AI_AUDIT_LIMIT, AI_AUDIT_MAX_BYTES } = require('../shared/ai.mjs');
 const aiKeys = require('./aiKeys');
 const { baseUrl } = require('./aiTransport');
 const { badRequest, conflict, httpError, notFound } = require('../shared/errors.mjs');
@@ -24,11 +24,23 @@ function initialize(db) {
   `);
 }
 
+// Request history is not part of the account's text limit, so it has bounds of its
+// own. The oldest requests go first; octet_length does not read the texts.
+function trimHistory(db, userId) {
+  db.prepare(`DELETE FROM ai_requests WHERE status != 'pending' AND id IN (SELECT id FROM (
+      SELECT id, ROW_NUMBER() OVER newest AS position,
+        SUM(octet_length(request_body) + ifnull(octet_length(response_body), 0)) OVER newest AS bytes
+      FROM ai_requests WHERE user_id = ? WINDOW newest AS (ORDER BY id DESC))
+    WHERE position > ? OR bytes > ?)`).run(userId, AI_AUDIT_LIMIT, AI_AUDIT_MAX_BYTES);
+}
+
 // Runtime recovery belongs to every server start, independently of schema
 // migrations, which run only once per schema version.
 function recoverInterrupted(db) {
   db.prepare(`UPDATE ai_requests SET status = 'interrupted', error = 'The server restarted before this request completed.',
     finished_at = ? WHERE status = 'pending'`).run(new Date().toISOString());
+  // Versions up to 1.1.55 limited only the number of requests.
+  for (const { user_id: userId } of db.prepare('SELECT DISTINCT user_id FROM ai_requests').all()) trimHistory(db, userId);
 }
 
 // The web search key is saved beside the models, in the same encrypted form.
@@ -126,9 +138,7 @@ function createStore(db, dbPath) {
     finish(userId, id, { status, response, error, durationMs }) {
       db.prepare(`UPDATE ai_requests SET status = ?, response_body = ?, error = ?, finished_at = ?, duration_ms = ?
         WHERE id = ? AND user_id = ?`).run(status, response ?? null, error || null, new Date().toISOString(), durationMs, id, userId);
-      db.prepare(`DELETE FROM ai_requests WHERE user_id = ? AND status != 'pending' AND id NOT IN
-        (SELECT id FROM ai_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?)`)
-        .run(userId, userId, AI_AUDIT_LIMIT);
+      trimHistory(db, userId);
     },
     list(userId, before) {
       const rows = db.prepare(`SELECT id, type, level, provider, model, label, status, created_at AS createdAt,

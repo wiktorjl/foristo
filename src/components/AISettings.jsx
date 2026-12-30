@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ArrowLeft, Bot, Check, Globe, History, Loader2, Mic, Play, RefreshCw, X } from 'lucide-react';
 import { api } from '../utils/api';
-import { AI_SLOTS, AI_AUDIO_MAX_BYTES, AI_AUDIT_LIMIT } from '../../shared/ai.mjs';
+import { AI_SLOTS, AI_AUDIO_MAX_BYTES, AI_AUDIT_LIMIT, AI_AUDIT_MAX_BYTES } from '../../shared/ai.mjs';
 import useDialogFocus from '../utils/useDialogFocus';
 import useMobileLayout from '../utils/useMobileLayout';
 import './AISettings.css';
@@ -280,7 +280,7 @@ function RequestHistory({ initialId }) {
   };
   return <div ref={historyRef} className={`ai-history ${mobile && selectedId ? 'ai-history-show-detail' : ''}`}>
     {mobile && selectedId && <button type="button" className="ai-button ai-history-back" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Back to requests</button>}
-    <div className="ai-history-heading"><p className="ai-intro">Your latest {AI_AUDIT_LIMIT} requests, across all projects. Audio files are not retained; transcription hints and results are.</p>
+    <div className="ai-history-heading"><p className="ai-intro">Your latest {AI_AUDIT_LIMIT} requests, across all projects, or fewer if they take more than {AI_AUDIT_MAX_BYTES / 1024 / 1024} MB. Audio files are not retained; transcription hints and results are.</p>
       <button className="ai-button" onClick={refresh} disabled={loading}><RefreshCw size={15} aria-hidden="true" />Refresh history</button></div>
     {error && <p role="alert" className="ai-error">{error}</p>}
     {loading && <p role="status" className="ai-message">Loading request history…</p>}

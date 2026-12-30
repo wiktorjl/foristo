@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -288,4 +288,63 @@ test('the starter project names only controls the app has', () => {
   for (const name of controls) assert.ok(interfaceText.includes(name), `The interface has "${name}"`);
   assert.ok(nodes.every(({ label, description }) => label.length <= 24 && !/quick.entry/i.test(description)));
   assert.equal(lastEditedKey, 'root');
+});
+
+test('the sign-up setting changes only to true or false', async (t) => {
+  const { db, from, signUp } = await serve(t);
+  const { isSignupAllowed } = require('../server/settings.js');
+  const { token } = await signUp('operator');
+  const put = (body) => from('9.9.9.9')('PUT', '/auth/config', body, token);
+  assert.deepEqual((await put({ allowSignups: false })).data, { allowSignups: false });
+  for (const body of [{ allowSignups: 'false' }, { allowSignups: 'true' }, { allowSignups: 1 }, { allowSignups: null }, { allowSignups: [] }, {}]) {
+    const { status, data } = await put(body);
+    assert.equal(status, 400, JSON.stringify(body));
+    assert.match(data.error, /true or false/);
+    assert.equal(isSignupAllowed(db), false, JSON.stringify(body));
+  }
+  assert.deepEqual((await put({ allowSignups: true })).data, { allowSignups: true });
+  assert.equal((await put({})).status, 400);
+  assert.equal(isSignupAllowed(db), true);
+  const { token: member } = await signUp('member');
+  assert.equal((await from('9.9.9.9')('PUT', '/auth/config', { allowSignups: 'false' }, member)).status, 403);
+});
+
+test('new usernames have no line breaks or invisible characters', async (t) => {
+  const { db, filename, from, signUp, signIn } = await serve(t);
+  const { escapeInvisible } = require('../server/observability.js');
+  const { log } = console;
+  const lines = [];
+  console.log = (line) => lines.push(line);
+  try {
+    const unsafe = ['two\nlines', 'two\r\nlines', 'tab\there', 'nul\0name', 'esc\u001b[31mred', 'del\u007fname', 'c1\u009bname', 'next\u0085line',
+      'line\u2028break', 'para\u2029break', 'left\u202eright', 'iso\u2066late', 'mark\u200fname', 'zero\u200bwidth', 'soft\u00adhyphen',
+      'no\u00a0break', 'wide\u3000space', 'bom\ufeffname', 'private\ue000use', 'half\ud800pair'];
+    for (const [index, username] of unsafe.entries()) {
+      const { status, data } = await from(`10.1.${index}.1`)('POST', '/auth/signup', { username, password: 'test-password' });
+      assert.equal(status, 400, JSON.stringify(username));
+      assert.match(data.error, /line breaks or invisible characters/);
+    }
+    assert.equal(db.prepare('SELECT count(*) AS count FROM users').get().count, 0);
+    for (const [index, username] of ['Ann O\u2019Neil', 'łukasz.w@example.com', '山田 太郎', 'محمد', 'दीपक', 'cafe\u0301', 'smile 😀', '<b>"x"</b>'].entries()) {
+      assert.equal((await signUp(username, `10.2.${index}.1`)).user.username, username);
+    }
+    assert.equal((await signUp('  trimmed\n', '10.3.0.1')).user.username, 'trimmed');
+  } finally { console.log = log; }
+  assert.equal(lines.filter((line) => line.includes('is the administrator')).length, 1);
+  assert.ok(lines.every((line) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(line)), 'every log entry is one line');
+
+  // An account from before this rule still signs in, and is listed on one line.
+  const legacy = 'old\nname\u202e';
+  db.prepare('UPDATE users SET username = ? WHERE username = ?').run(legacy, 'trimmed');
+  assert.equal((await signIn(legacy, 'test-password', '10.4.0.1')).status, 200);
+  assert.equal(escapeInvisible(legacy), 'old\\u{a}name\\u{202e}');
+  assert.equal(escapeInvisible('Ann 山田 😀'), 'Ann 山田 😀');
+  const { stdout } = spawnSync(process.execPath, ['scripts/reset-password.mjs', filename], { cwd: repository, encoding: 'utf8' });
+  assert.ok(stdout.split('\n').includes('old\\u{a}name\\u{202e}'), stdout);
+});
+
+test('a new database is readable by its owner only', { skip: process.platform === 'win32' && 'Windows has no such permissions' }, async (t) => {
+  const { filename, signUp } = await serve(t);
+  await signUp('writer');
+  for (const file of [filename, `${filename}-wal`, `${filename}-shm`]) assert.equal(statSync(file).mode & 0o777, 0o600, file);
 });

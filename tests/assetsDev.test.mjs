@@ -22,6 +22,7 @@ test('Vite cannot expose uploads through root, @fs, raw or url imports', { timeo
   });
   server = await startServer();
   await new Promise((resolve, reject) => { if (server.listening) resolve(); else { server.once('listening', resolve); server.once('error', reject); } });
+  assert.equal(server.address().address, '127.0.0.1', 'other computers cannot reach the development server');
   const origin = `http://127.0.0.1:${server.address().port}`;
   const signup = await fetch(`${origin}/api/auth/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'dev-files', password: 'test-password' }) });

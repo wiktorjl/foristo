@@ -56,6 +56,7 @@ module.exports = function aiRoutes({ authenticate, store }) {
       if (count) active.set(userId, count); else active.delete(userId);
     };
     res.once('close', req.releaseAI);
+    req.allowBodyTime?.('upload');
     next();
   });
   router.post('/api/ai/requests', (req, res, next) => {

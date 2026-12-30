@@ -46,6 +46,7 @@ module.exports = function transferRoutes({ db, store, authenticate, getOwnedMap,
     // The upload, its embedded files decoded, and those files stored.
     const declared = Number(req.headers['content-length']) || 0;
     if (declared > OPML_IMPORT_MAX_BYTES) throw tooLarge();
+    req.allowBodyTime?.('upload');
     files.assertSpace(directory, declared * 2.5);
     const file = files.temporaryFile(directory);
     let imported;

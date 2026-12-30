@@ -35,6 +35,7 @@ module.exports = function assetRoutes({ db, store, copies, authenticate, getOwne
       if (req.headers['content-encoding'] && req.headers['content-encoding'] !== 'identity') {
         return res.status(415).json({ error: 'Send uncompressed file bytes without Content-Encoding.' });
       }
+      req.allowBodyTime?.('upload');
       next();
     } catch (error) { next(Object.assign(error, { status: 400 })); }
   }, express.raw({ type: () => true, limit: store.config.maxBytes, inflate: false }), (req, res) => {
