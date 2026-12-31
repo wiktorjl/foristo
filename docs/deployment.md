@@ -312,9 +312,15 @@ Each client address gets 100 failed sign-ins per 15 minutes, and 10 for one user
 
 ### Account limits
 
-The account settings provide password changes, session revocation, and account deletion. Password changes revoke other sessions. Uploaded bytes retained by history count toward the account storage quota until they can be reclaimed.
+The account settings provide password changes, session revocation, and account deletion. Password changes revoke other sessions. An account stays signed in at up to 1000 places; one more sign-in ends the session that was used least recently. Uploaded bytes retained by history count toward the account storage quota until they can be reclaimed.
 
 Text has its own limits, counted as UTF-8 bytes plus 512 for each idea: 64 MiB for the notes of one project and 1 GiB for an account's notes together with their version history, which also holds connections and presentation tours. At a limit, Foristo refuses changes that add text and keeps the unsaved text in the browser. Everything can still be opened, exported, shortened and deleted, including projects that were larger before the limits existed. With `TURBO_HISTORY_RETENTION_DAYS=0` history is kept for good, so it is not counted and you need to watch the disk yourself. Opening a large project takes little memory at any size. Restoring an old version of one takes about twice the project's text; when the server has too little memory for that, it refuses the restore and changes nothing.
+
+AI request history is not part of the text limit. It keeps the latest 500 requests of each account, or fewer once their contents take more than 64 MiB together.
+
+### Request limits
+
+The sign-in routes accept at most 16 KiB, which must arrive within 30 seconds. Other request bodies are read only from signed-in accounts and must arrive within 5 minutes; attachments, imports and AI requests may take up to an hour. Requests that take longer are ended with HTTP 408.
 
 ### TLS reverse proxy
 

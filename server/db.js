@@ -3,6 +3,7 @@
 // earlier process left unfinished, and applies account settings from the
 // environment. The server's startServer() decides when; tests open their own.
 const { DatabaseSync } = require('node:sqlite');
+const fs = require('node:fs');
 const path = require('node:path');
 const aiStore = require('./aiStore');
 const { loadRelease } = require('./appInfo');
@@ -184,10 +185,20 @@ function configureAccounts(database, env, logger = console) {
   }
 }
 
+// A new database is readable by its owner only, like the keys and uploads beside
+// it. SQLite gives its -wal and -shm files the same permissions. An existing file
+// keeps the ones it has: a backup job of another user may depend on them.
+function createPrivateFile(filename) {
+  if (filename === ':memory:') return;
+  // Opening the database reports whatever is wrong with the path.
+  try { fs.closeSync(fs.openSync(filename, 'wx', 0o600)); } catch { /* exists, or cannot be created */ }
+}
+
 // busyTimeoutMs: how long a statement waits for another program's lock.
 function createDatabase(filename, { env = process.env, release = loadRelease(), busyTimeoutMs = 5000 } = {}) {
   let database;
   try {
+    createPrivateFile(filename);
     database = new DatabaseSync(filename);
     database.exec(`PRAGMA busy_timeout = ${Number(busyTimeoutMs)}; PRAGMA journal_mode = WAL; ${DURABLE_COMMITS} PRAGMA foreign_keys = ON;`);
     migrate(database, [

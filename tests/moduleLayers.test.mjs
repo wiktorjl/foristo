@@ -13,7 +13,7 @@ const LAYERS = [
   ['domain and data', ['projects', 'projectSearch', 'history', 'historyRetention', 'hierarchy', 'tours', 'tasks', 'images', 'nodeMutations',
     'requestBudget', 'textLimits', 'opml', 'fileKinds', 'markdownExport', 'notesExport', 'transferNotices', 'aiRequests', 'webSearch', 'nodeRecords', 'edgeChanges', 'parentOrder', 'historyFingerprint',
     'derivedSchema', 'noteMigrations']],
-  ['infrastructure', ['transaction', 'schema', 'migrations', 'routeErrors', 'observability', 'publicData', 'rateLimit', 'limiter',
+  ['infrastructure', ['transaction', 'schema', 'migrations', 'routeErrors', 'observability', 'publicData', 'requestBodies', 'rateLimit', 'limiter',
     'ids', 'sessions', 'settings', 'passwords', 'passwordReset', 'durableFiles', 'assetFiles', 'uploadsFolder', 'assetAccess', 'backupLock', 'backups', 'transferJobs',
     'aiKeys', 'aiTransport', 'appInfo', 'startupErrors', 'transferFiles']],
 ];

@@ -176,6 +176,29 @@ test('sessions end after 30 idle days or 365 days after sign-in, and record use 
   await me(401);
 });
 
+test('an account keeps only the sessions it used last', async () => {
+  const { MAX_SESSIONS_PER_ACCOUNT, pruneSessions } = require('../server/sessions');
+  const session = await signup('many-sessions');
+  const other = await signup('few-sessions');
+  const count = (userId) => db.prepare('SELECT count(*) AS count FROM sessions WHERE user_id = ?').get(userId).count;
+  const insert = db.prepare('INSERT INTO sessions (token, user_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)');
+  const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const fill = (total) => { for (let i = count(session.user.id); i < total; i += 1) insert.run(`filler-${total}-${i}`, session.user.id, minutesAgo(900), minutesAgo(10 + i % 60)); };
+  fill(MAX_SESSIONS_PER_ACCOUNT - 1);
+  insert.run('used-least', session.user.id, minutesAgo(5), minutesAgo(100));
+  const login = await request('POST', '/auth/login', { data: { username: 'many-sessions', password: 'test-password' } });
+  assert.equal(count(session.user.id), MAX_SESSIONS_PER_ACCOUNT);
+  assert.equal(db.prepare("SELECT 1 FROM sessions WHERE token = 'used-least'").get(), undefined);
+  for (const { token: kept } of [session, login]) await request('GET', '/auth/me', { token: kept });
+  // Accounts from before this limit are brought to it when the server starts.
+  fill(MAX_SESSIONS_PER_ACCOUNT + 50);
+  insert.run('expired', other.user.id, minutesAgo(60 * 24 * 40), minutesAgo(60 * 24 * 31));
+  pruneSessions(db);
+  assert.equal(count(session.user.id), MAX_SESSIONS_PER_ACCOUNT);
+  assert.equal(count(other.user.id), 1);
+  for (const { token: kept } of [session, login, other]) await request('GET', '/auth/me', { token: kept });
+});
+
 test('a forwarded request without proxy trust warns once', async () => {
   const warnings = [];
   const warn = console.warn;

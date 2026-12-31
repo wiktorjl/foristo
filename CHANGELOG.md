@@ -4,6 +4,23 @@ Recent features and fixes, newest first. Each image includes the changelog from 
 
 Each section is headed by the version that first included it and its UTC release date. Changes under **Unreleased** are finished but not in a release yet. A version without a section contains no user-visible changes. Sections headed only by a date shipped as version 1.0.0.
 
+## Unreleased
+
+### Changed
+
+- AI request history keeps your latest 500 requests, or fewer once they take more than 64 MB together, so it can no longer fill the server's disk.
+- An account stays signed in at up to 1000 places. One more sign-in ends the session that was used least recently.
+- When you start Foristo from its source without building it first, only your own computer can reach it. Run `npm run build` first to serve other computers.
+- On a new installation, only the user that runs Foristo can read the database file. Existing files keep their permissions.
+
+### Fixed
+
+- Someone without an account can no longer keep the server busy with large or very slow requests. Sign-in requests are limited to 16 KB and 30 seconds, and other requests are read only from signed-in accounts. Large uploads and imports over slow connections still work.
+- New usernames can no longer contain line breaks or invisible characters, which could imitate another name or forge a line in the server's log. Existing accounts can still sign in.
+- The sign-up setting changes only when a request says `true` or `false`. Before, `"false"` as text opened sign-ups.
+- AI endpoints at reserved IPv6 addresses are refused however the address is written.
+- Updated components with known security problems.
+
 ## 1.1.55 - 2026-12-28
 
 ### Changed

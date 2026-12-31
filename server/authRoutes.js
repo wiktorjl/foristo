@@ -1,15 +1,20 @@
 const express = require('express');
 const { generateId } = require('./ids');
 const { unknownAccountHash } = require('./passwords');
+const { escapeInvisible } = require('./observability');
 const { authRateLimiter, accountRateLimiter, clientNetwork, createRateLimiter } = require('./rateLimit');
 const { admitRequest } = require('./requestBudget');
 const { DEMO_USER_ID, demoEnabled, demoHoldsWork, starterProject } = require('./seed');
-const { SESSION_TOUCH_MS, sessionCutoffs } = require('./sessions');
+const { SESSION_TOUCH_MS, makeRoomForSession, sessionCutoffs } = require('./sessions');
 
 module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegacyPasswordHash, generateSessionToken, hashSessionToken, isSignupAllowed, setSignupAllowed, createSeededMap }) {
   const router = express.Router();
   const MAX_USERNAME_LENGTH = 64;
   const MAX_PASSWORD_LENGTH = 1024;
+  // Letters of every script and ordinary spaces are fine in a new name; other
+  // white space and characters nobody can see could imitate another name or
+  // break up a line. Accounts that already have such a name can still sign in.
+  const UNSAFE_USERNAME = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}]|[^\S ]/u;
 
   // --- In-memory rate limiting for auth endpoints ---
   const SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
@@ -83,7 +88,7 @@ module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegac
   function createSession(userId) {
     const token = generateSessionToken();
     const now = new Date().toISOString();
-    db.prepare('DELETE FROM sessions WHERE user_id = ? AND (last_seen_at <= ? OR created_at <= ?)').run(userId, ...sessionCutoffs());
+    makeRoomForSession(db, userId);
     db.prepare('INSERT INTO sessions (token, user_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)').run(
       hashSessionToken(token),
       userId,
@@ -113,9 +118,12 @@ module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegac
           if (session.last_seen_at <= new Date(now - SESSION_TOUCH_MS).toISOString()) {
             db.prepare('UPDATE sessions SET last_seen_at = ? WHERE token = ?').run(new Date(now).toISOString(), session.token);
           }
+          // Requests with a body come here twice: before the body is read, and
+          // in the route, by when the session may have ended. They count once.
+          const counted = Boolean(req.user);
           req.user = publicUser(session);
           req.token = token;
-          if (!admitRequest(req, res)) return;
+          if (!counted && !admitRequest(req, res)) return;
           return next();
         }
       }
@@ -149,7 +157,8 @@ module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegac
       return res.status(403).json({ error: 'Only admin accounts can change sign-up settings.' });
     }
     const { allowSignups } = req.body;
-    const updated = setSignupAllowed(Boolean(allowSignups));
+    if (typeof allowSignups !== 'boolean') return res.status(400).json({ error: 'allowSignups must be true or false.' });
+    const updated = setSignupAllowed(allowSignups);
     res.json({ allowSignups: updated });
   });
 
@@ -218,6 +227,9 @@ module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegac
     if (!username || username.length < 2 || username.length > MAX_USERNAME_LENGTH) {
       return res.status(400).json({ error: `Username must be between 2 and ${MAX_USERNAME_LENGTH} characters.` });
     }
+    if (UNSAFE_USERNAME.test(username)) {
+      return res.status(400).json({ error: 'Username must not contain line breaks or invisible characters.' });
+    }
     if (!password || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters.' });
     }
@@ -256,7 +268,7 @@ module.exports = function createAuth({ db, hashPassword, verifyPassword, isLegac
       db.prepare(`INSERT INTO users (id, username, password_hash, is_admin, created_at)
         SELECT ?, ?, ?, NOT EXISTS (SELECT 1 FROM users WHERE id <> ?), ?`).run(userId, username, passwordHash, DEMO_USER_ID, now);
       const { is_admin } = db.prepare('SELECT is_admin FROM users WHERE id = ?').get(userId);
-      if (is_admin) console.log(`The first account, "${username}", is the administrator of this server.`);
+      if (is_admin) console.log(`The first account, "${escapeInvisible(username)}", is the administrator of this server.`);
 
       createSeededMap(userId, starterProject(username));
 

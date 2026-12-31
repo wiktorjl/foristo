@@ -92,7 +92,7 @@ npm run build
 npm start
 ```
 
-Open <http://localhost:3000>. Unlike the container command above, `npm start` accepts connections from your whole network, so create your account, which becomes the administrator, before others can reach it. Set `PORT` to use another port.
+Open <http://localhost:3000>. Unlike the container command above, `npm start` accepts connections from your whole network, so create your account, which becomes the administrator, before others can reach it. Without `npm run build`, it starts the development server, which only your own computer can reach. Set `PORT` to use another port.
 
 To look around with sample projects, start it with the demo account turned on and sign in as `demo` / `demo`:
 

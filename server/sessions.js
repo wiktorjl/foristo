@@ -21,4 +21,22 @@ function sessionCutoffs(now = Date.now()) {
   return [new Date(now - SESSION_IDLE_MS).toISOString(), new Date(now - SESSION_MAX_AGE_MS).toISOString()];
 }
 
-module.exports = { SESSION_IDLE_MS, SESSION_MAX_AGE_MS, SESSION_TOUCH_MS, generateSessionToken, hashSessionToken, sessionCutoffs };
+// Signing in is not limited for someone who knows the password, so an account
+// keeps only the sessions it used last.
+const MAX_SESSIONS_PER_ACCOUNT = 1000;
+
+function pruneAccount(db, userId, keep) {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND (last_seen_at <= ? OR created_at <= ?)').run(userId, ...sessionCutoffs());
+  db.prepare(`DELETE FROM sessions WHERE rowid IN
+    (SELECT rowid FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC, rowid DESC LIMIT -1 OFFSET ?)`).run(userId, keep);
+}
+
+// Call before adding a session, so the new one is never the one to go.
+const makeRoomForSession = (db, userId) => pruneAccount(db, userId, MAX_SESSIONS_PER_ACCOUNT - 1);
+
+// Every account, when the server starts.
+function pruneSessions(db) {
+  for (const { user_id: userId } of db.prepare('SELECT DISTINCT user_id FROM sessions').all()) pruneAccount(db, userId, MAX_SESSIONS_PER_ACCOUNT);
+}
+
+module.exports = { MAX_SESSIONS_PER_ACCOUNT, makeRoomForSession, pruneSessions, SESSION_IDLE_MS, SESSION_MAX_AGE_MS, SESSION_TOUCH_MS, generateSessionToken, hashSessionToken, sessionCutoffs };

@@ -23,6 +23,18 @@ function baseUrl(value) {
   return url.href.replace(/\/+$/, '');
 }
 
+function subnets(...ranges) {
+  const list = new net.BlockList();
+  for (const [network, prefix] of ranges) list.addSubnet(network, prefix, 'ipv6');
+  return list;
+}
+// Compared as numbers, because one IPv6 address can be written in many ways.
+// IPv4-mapped, translation, loopback, link-local, ULA and multicast addresses
+// are outside global unicast. Within it, protocol assignments, documentation
+// and 6to4, which can lead to a private IPv4 address, are not public either.
+const GLOBAL_UNICAST = subnets(['2000::', 3]);
+const RESERVED_UNICAST = subnets(['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 16]);
+
 // Only globally routable addresses are allowed by default. A private Whisper
 // server needs an explicit, exact origin in the administrator's allowlist.
 function publicAddress(address) {
@@ -34,16 +46,9 @@ function publicAddress(address) {
       (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
       (a === 203 && b === 0 && c === 113));
   }
-  if (net.isIP(address) === 6) {
-    const parts = address.toLowerCase().split(':');
-    const first = parseInt(parts[0], 16);
-    // IPv4-mapped, translation, loopback, link-local, ULA and multicast are
-    // excluded by requiring global unicast; exclude reserved 2001::/23 too.
-    return first >= 0x2000 && first <= 0x3fff && first !== 0x2002 &&
-      !(first === 0x2001 && (parseInt(parts[1] || '0', 16) < 0x200 || parts[1] === 'db8')) &&
-      !(first === 0x3fff);
-  }
-  return false;
+  // An address with a zone (fe80::1%eth0) belongs to one network link.
+  return net.isIP(address) === 6 && !address.includes('%')
+    && GLOBAL_UNICAST.check(address, 'ipv6') && !RESERVED_UNICAST.check(address, 'ipv6');
 }
 
 // Every address of the host, once all of them are allowed: one private address

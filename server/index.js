@@ -17,12 +17,13 @@ const { responseShapes } = require('./publicData');
 const { startHistoryMaintenance } = require('./historyMaintenance');
 const { databaseFile, lockFile } = require('./backupLock');
 const { createTextLimits } = require('./textLimits');
+const { BODY_TIMES, bodyDeadline, sendsBody, jsonBody, smallJsonBody } = require('./requestBodies');
 const { evictThumbnail } = require('./thumbnails');
 const { KEEP_DAYS } = require('./uploadsFolder');
 const { createDatabase, databasePath } = require('./db');
 const { createSeededMap } = require('./seed');
 const { hashPassword, verifyPassword, isLegacyPasswordHash } = require('./passwords');
-const { generateSessionToken, hashSessionToken, sessionCutoffs } = require('./sessions');
+const { generateSessionToken, hashSessionToken, pruneSessions } = require('./sessions');
 const createAuth = require('./authRoutes');
 const accountRoutes = require('./accountRoutes');
 const aiRoutes = require('./aiRoutes');
@@ -47,6 +48,9 @@ function publicBasePathFrom(configured) {
   return configured.endsWith('/') ? configured : `${configured}/`;
 }
 
+// A password of 1024 characters takes up to 6 KiB in JSON.
+const AUTH_BODY_BYTES = 16 * 1024;
+
 // The desktop app's server answers only its own window: the app adds this
 // per-launch key to every request it forwards, so other programs and web pages
 // that reach the loopback port get nothing, not even the sign-up form's API.
@@ -66,7 +70,8 @@ function requireAccessKey(accessKey) {
 // frontend, listens and starts background maintenance (call it once). Tests of
 // the API alone may call app.listen() instead. With an accessKey, every request
 // must carry it (the desktop app); without one, the server is open as before.
-function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null }) {
+// bodyTimes is how long request bodies may take to arrive (see requestBodies.js).
+function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null, bodyTimes = BODY_TIMES }) {
   // Unset or empty means the root.
   const publicBasePath = publicBasePathFrom(process.env.TURBO_BASE_PATH || '/');
   const basePrefix = publicBasePath.slice(0, -1);
@@ -78,6 +83,7 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
   const { authenticate } = auth;
   const app = express();
   app.disable('x-powered-by');
+  app.use(bodyDeadline(bodyTimes));
   if (accessKey !== null) app.use(requireAccessKey(accessKey));
   const appInfo = appInfoModule.createAppInfo(db, release);
   app.use(observability.requestContext({ buildId: release.buildId }));
@@ -157,13 +163,6 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
   app.use(assetRoutes({ db, store: assetStore, copies, authenticate, getOwnedMap, publicBasePath }));
   app.use(transferRoutes({ db, store: assetStore, authenticate, getOwnedMap, onImported: textLimits.measureAgain }));
   app.use(aiRoutes({ store: aiStore.createStore(db, dbPath), authenticate }));
-  app.use(express.json({ limit: '5mb' }));
-  // Express 5 leaves req.body undefined when no JSON body was sent.
-  app.use((req, res, next) => {
-    if (!req.body || typeof req.body !== 'object') req.body = {};
-    next();
-  });
-
   // Used by container health checks; also verifies the SQLite database is readable.
   app.get('/healthz', (req, res) => {
     try {
@@ -181,7 +180,11 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
     res.json(appInfo.getInfo());
   });
 
+  // Anyone can call the sign-in routes, so they read only what a name and a
+  // password take. The other routes read a body only from a signed-in account.
+  app.use('/api/auth', smallJsonBody(AUTH_BODY_BYTES, 'signIn'));
   app.use(auth.routes);
+  app.use('/api', (req, res, next) => (sendsBody(req) ? authenticate(req, res, next) : next()), jsonBody('5mb'));
   app.use(workspaceRoutes({ db, authenticate, getOwnedMap }));
   app.use(templateRoutes({ db, store: assetStore, copies, authenticate, getOwnedMap, textLimits }));
   app.use(accountRoutes({ db, store: assetStore, authenticate, verifyPassword, hashPassword, hashSessionToken, textLimits }));
@@ -195,13 +198,14 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
   app.use(assetAccess.guardPrivateFiles(privateDirectories, undefined, publicBasePath, databaseFiles));
 
   // Serve the frontend build (or Vite's dev middleware), then listen. host
-  // defaults to every interface and port to PORT or 3000; port 0 picks a free one.
+  // defaults to every interface, or to this computer only with Vite's development
+  // server; port defaults to PORT or 3000, and port 0 picks a free one.
   async function serve({ host, port = process.env.PORT || 3000 } = {}) {
     const distPath = path.join(__dirname, '..', 'dist');
     let viteServer;
+    let listenHost = host;
 
-    // Prune expired sessions from every account on boot
-    db.prepare('DELETE FROM sessions WHERE last_seen_at <= ? OR created_at <= ?').run(...sessionCutoffs());
+    pruneSessions(db);
 
     if (process.env.VITE_DEV !== 'true' && fs.existsSync(path.join(distPath, 'index.html'))) {
       assetAccess.assertPublicFile(path.join(distPath, 'index.html'), privateDirectories);
@@ -247,11 +251,17 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
         throw new Error('No production build found at dist/index.html. Run `npm run build` before starting with NODE_ENV=production.');
       }
       assetAccess.assertPublicFile(path.join(__dirname, '..', 'index.html'), privateDirectories);
+      // The development server hands out source files and runs code for its
+      // clients, so other computers reach it only when a host is asked for. That
+      // includes the port that Vite opens itself for live reloading.
+      const localOnly = host === undefined;
+      if (localOnly) listenHost = '127.0.0.1';
       const { createServer: createViteServer } = await import('vite');
       const privateUploads = privateDirectories.map((directory) => `${directory.replace(/([*?[\]{}()!+@])/g, '\\$1')}/**`);
       const databaseGlobs = databaseFiles.map((file) => file.replace(/\\/g, '/').replace(/([*?[\]{}()!+@])/g, '\\$1'));
       const vite = await createViteServer({
-        plugins: [assetAccess.vitePrivateFiles(privateDirectories, databaseFiles)],
+        plugins: [assetAccess.vitePrivateFiles(privateDirectories, databaseFiles),
+          { name: 'turbo-local-reload', config: ({ server }) => (localOnly && server?.hmr !== false ? { server: { hmr: { host: listenHost } } } : null) }],
         server: { middlewareMode: true, fs: {
           deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/asset_*.blob', ...privateUploads,
             '**/*.db', '**/*.db-wal', '**/*.db-shm', '**/*.db-journal', '**/*.ai-key', ...databaseGlobs]
@@ -263,16 +273,18 @@ function createApp({ db, release = appInfoModule.loadRelease(), accessKey = null
     }
 
     app.use(observability.errorHandler);
-    const server = app.listen(port, host);
+    const server = app.listen(port, listenHost);
     // Node allows five minutes for a whole request by default, too short for a
-    // large import over a slow connection. Imports also time out when they stall.
-    server.requestTimeout = 60 * 60_000;
+    // large import over a slow connection. bodyDeadline() holds other requests to
+    // less, and imports also time out when they stall.
+    server.requestTimeout = bodyTimes.upload;
     observability.observeEventLoop(server);
     server.once('listening', () => {
       appInfo.markLive();
       historyMaintenance = startHistoryMaintenance(dbPath);
       server.once('close', () => historyMaintenance.close());
       console.log(`${brand.name} Mind Map Server running at http://localhost:${server.address().port}`);
+      if (viteServer && host === undefined) console.log('This is the development server, which only this computer can reach. Run `npm run build` first to serve other computers.');
     });
     const cleanup = setInterval(() => {
       try { assetStore.maintenance(); } catch (error) { console.error('Asset cleanup will retry:', error.message); }

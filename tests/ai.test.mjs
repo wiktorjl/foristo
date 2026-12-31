@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, statSync, rmSync, renameSync, existsSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { AI_SLOTS, aiLevel } from '../shared/ai.mjs';
+import { AI_AUDIT_MAX_BYTES, AI_SLOTS, aiLevel } from '../shared/ai.mjs';
 import { waitFor } from './helpers/waitFor.mjs';
 import { startApi } from './helpers/apiServer.mjs';
 
@@ -35,8 +35,13 @@ test('AI inputs have explicit tiers, bounded context and constrained output opti
 test('custom endpoint policy rejects credentials, insecure origins and nonpublic IP ranges', () => {
   for (const address of ['127.0.0.1', '0.0.0.0', '10.2.3.4', '172.31.2.3', '192.168.1.2', '169.254.169.254',
     '100.100.100.200', '198.18.0.1', '224.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1', 'fc00::1', 'fe80::1',
-    '2001:db8::1', '2001::1', '2002:7f00:1::', 'not-an-ip']) assert.equal(publicAddress(address), false, address);
-  for (const address of ['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111']) assert.equal(publicAddress(address), true, address);
+    '2001:db8::1', '2001::1', '2002:7f00:1::', 'not-an-ip',
+    // The same kinds of addresses, written in other ways.
+    '2001:0db8::1', '2001:0DB8:0:0:0:0:0:1', '2001:db8:ffff:ffff:ffff:ffff:ffff:ffff', '2001:0::1', '2001:01ff::1', '2001:0000:4136:e378::',
+    '2002::', '2002:0a00:0001::1', '3fff::1', '3FFF:0fff::1', '0:0:0:0:0:0:0:1', '::', '0:0:0:0:0:ffff:7f00:1', '::ffff:8.8.8.8', '64:ff9b::7f00:1',
+    '64:ff9b::127.0.0.1', '1fff:ffff::1', '4000::1', 'FE80::1', 'ff02::1', '2606:4700:4700::1111%eth0', '']) assert.equal(publicAddress(address), false, address);
+  for (const address of ['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111', '2606:4700:4700:0:0:0:0:1111', '2001:4860:4860::8888', '2001:0200::1',
+    '2001:db7:ffff::1', '2001:0db9::1', '2000::1', '2003::1', '3ffe::1', '2A00:1450:4001:0830::200E', '2606:4700::1.1.1.1']) assert.equal(publicAddress(address), true, address);
   for (const value of ['file:///etc/passwd', 'http://example.com/v1', 'https://key@example.com', 'https://example.com?key=secret', 'https://example.com/#x']) {
     assert.throws(() => baseUrl(value), { status: 400 });
   }
@@ -263,11 +268,33 @@ test('AI registry persists private credentials and audits routed LLM and voice c
     assert.equal(second.requests.length, 25);
     assert.equal(new Set([...first.requests, ...second.requests].map(({ id }) => id)).size, 50);
     await request('GET', '/ai/requests?before=nope', undefined, 400);
+    // Large contents make room sooner, for one account at a time.
+    const count = (userId = owner.user.id) => db.prepare('SELECT count(*) AS count FROM ai_requests WHERE user_id = ?').get(userId).count;
+    db.prepare("INSERT INTO users (id, username, password_hash, created_at) VALUES ('other', 'other-history', 'x', '')").run();
+    const add = (userId, bytes) => {
+      const id = store.begin(userId, resolved, { type: 'llm', level: 'simple', label: 'Large', request: { prompt: 'x'.repeat(bytes / 2) } });
+      store.finish(userId, id, { status: 'succeeded', response: 'y'.repeat(bytes / 2), durationMs: 1 });
+      return id;
+    };
+    const part = AI_AUDIT_MAX_BYTES / 8;
+    add('other', part);
+    const waiting = store.begin(owner.user.id, resolved, { type: 'llm', level: 'simple', label: 'Waiting', request: {} });
+    const large = Array.from({ length: 10 }, () => add(owner.user.id, part));
+    assert.deepEqual(db.prepare("SELECT id FROM ai_requests WHERE user_id = ? AND status != 'pending' ORDER BY id").all(owner.user.id).map(({ id }) => id),
+      large.slice(-7), 'the newest requests that fit are kept');
+    assert.equal(db.prepare('SELECT status FROM ai_requests WHERE id = ?').get(waiting).status, 'pending', 'a request in progress stays');
+    store.finish(owner.user.id, waiting, { status: 'cancelled', durationMs: 1 });
+    assert.equal(count('other'), 1);
+    // History from before this limit is shortened when the server starts.
+    const insert = db.prepare(`INSERT INTO ai_requests (user_id, type, provider, model, base_url, label, request_body, response_body, status, created_at)
+      VALUES (?, 'llm', 'p', 'm', '', 'Old', '{}', ?, 'succeeded', '')`);
+    for (let i = 0; i < 5; i += 1) insert.run('other', 'z'.repeat(AI_AUDIT_MAX_BYTES / 4));
     const pendingId = store.begin(owner.user.id, resolved, { type: 'llm', level: 'simple', label: 'Interrupted', request: {} });
     const before = await request('GET', '/ai/config');
     await stop(); await start();
     assert.deepEqual(await request('GET', '/ai/config'), before);
     assert.equal((await detail(pendingId)).status, 'interrupted');
+    assert.equal(db.prepare("SELECT count(*) AS count FROM ai_requests WHERE user_id = 'other'").get().count, 3);
     await llm();
     assert.equal(received.at(-1).auth, 'Bearer private-simple-key');
     await change('simple', { apiKey: '' });

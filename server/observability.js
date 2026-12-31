@@ -1,6 +1,12 @@
 const { randomUUID } = require('node:crypto');
 const { monitorEventLoopDelay } = require('node:perf_hooks');
 
+// Text from a user for a log or terminal line: control and formatting characters
+// are written out, so the text can neither start a line of its own nor reorder one.
+function escapeInvisible(text) {
+  return String(text).replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0).toString(16)}}`);
+}
+
 function requestContext({ buildId, logger = console } = {}) {
   return (req, res, next) => {
     const started = process.hrtime.bigint();
@@ -53,4 +59,4 @@ function observeEventLoop(server, logger = console) {
   server.once('close', () => { clearInterval(timer); histogram.disable(); });
 }
 
-module.exports = { requestContext, errorHandler, observeEventLoop };
+module.exports = { escapeInvisible, requestContext, errorHandler, observeEventLoop };

@@ -60,8 +60,8 @@ test('auth rate limiting and retry-safe project mutations', { timeout: 60_000 },
     authRateLimiter.clear();
     accountRateLimiter.clear();
 
-    // A 512 KiB username must be rejected by validation, not stored as a bucket key.
-    const huge = 'x'.repeat(512 * 1024);
+    // A 10 KiB username must be rejected by validation, not stored as a bucket key.
+    const huge = 'x'.repeat(10 * 1024);
     const oversized = await json('/api/auth/login', { method: 'POST', body: { username: huge, password: 'test-password' } });
     assert.equal(oversized.status, 400);
     assert.equal(authRateLimiter.size() + accountRateLimiter.size(), 0, 'rejected oversized usernames allocate nothing');

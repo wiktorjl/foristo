@@ -17,7 +17,10 @@ export function aiLevel(value) {
 export const AI_AUDIO_MAX_BYTES = 25 * 1024 * 1024;
 export const AI_JSON_MAX_BYTES = 256 * 1024;
 export const AI_MESSAGES_MAX_LENGTH = 131072;
+// Request history per account: this many requests, and fewer once their contents
+// together exceed this many bytes.
 export const AI_AUDIT_LIMIT = 500;
+export const AI_AUDIT_MAX_BYTES = 64 * 1024 * 1024;
 // The code of the error for a complete answer that should be JSON but is not.
 export const AI_INVALID_JSON = 'AI_INVALID_JSON';
 

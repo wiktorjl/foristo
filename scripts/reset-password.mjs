@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { brand } from '../shared/branding.mjs';
 const require = createRequire(import.meta.url);
+const { escapeInvisible } = require('../server/observability.js');
 const { listAccounts, resetPassword, makeAdministrator } = require('../server/passwordReset.js');
 const usage = `Usage: node scripts/reset-password.mjs <database>                          list the accounts
        node scripts/reset-password.mjs <database> <username>               set a new random password
@@ -24,12 +25,12 @@ function run() {
     }
     if (args.length === 1) {
       const accounts = listAccounts(db);
-      console.log(accounts.length ? accounts.map(({ username, isAdmin }) => `${username}${isAdmin ? ' (administrator)' : ''}`).join('\n') : 'There are no accounts yet.');
+      console.log(accounts.length ? accounts.map(({ username, isAdmin }) => `${escapeInvisible(username)}${isAdmin ? ' (administrator)' : ''}`).join('\n') : 'There are no accounts yet.');
     } else if (makeAdmin) {
-      console.log(`${makeAdministrator(db, args[1]).username} is now an administrator. The password is unchanged.`);
+      console.log(`${escapeInvisible(makeAdministrator(db, args[1]).username)} is now an administrator. The password is unchanged.`);
     } else {
       const { username, password } = resetPassword(db, args[1]);
-      console.log(`New password for ${username}: ${password}\nSign in with it, then choose your own in the account settings. The account was signed out everywhere; its projects were not changed.`);
+      console.log(`New password for ${escapeInvisible(username)}: ${password}\nSign in with it, then choose your own in the account settings. The account was signed out everywhere; its projects were not changed.`);
     }
   } finally { db.close(); }
 }
